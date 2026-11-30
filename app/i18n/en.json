@@ -1,0 +1,66 @@
+{
+  "app": {
+    "title": "ModBench",
+    "skeleton": "The program skeleton is ready. The gun modding screen comes next."
+  },
+  "common": {
+    "loading": "Loading…",
+    "unknownError": "Unknown error"
+  },
+  "top": {
+    "playerLevel": "Player level",
+    "traderLevel": "Trader level",
+    "questUnlocked": "Quest unlocks done"
+  },
+  "gun": {
+    "photoNote": "Default look only (a photo of your build can't be made)"
+  },
+  "stats": {
+    "ergo": "Ergonomics",
+    "recoilV": "Vertical recoil",
+    "recoilH": "Horizontal recoil",
+    "weight": "Weight kg",
+    "sameAsBase": "Same as default"
+  },
+  "tree": {
+    "empty": "Empty ({n} options)",
+    "legend": "* Required slot. Green = buy from a trader now, Yellow = Flea Market, Red = not yet (requirement)"
+  },
+  "parts": {
+    "pickHint": "Click a slot on the left",
+    "pickTitle": "Choose {slot} ({n})",
+    "remove": "Remove",
+    "detail": "Ergo {ergo} · Recoil {recoil}% · {weight}kg",
+    "conflict": "Can't use with {name}"
+  },
+  "buy": {
+    "flea": "Flea",
+    "fleaLevel": "Flea Lv {level}",
+    "cannot": "Can't buy"
+  },
+  "slot": {
+    "pistol_grip": "Pistol grip",
+    "stock": "Stock",
+    "barrel": "Barrel",
+    "handguard": "Handguard",
+    "muzzle": "Muzzle",
+    "sight_rear": "Rear sight",
+    "sight_front": "Front sight",
+    "scope": "Scope",
+    "magazine": "Magazine",
+    "reciever": "Receiver",
+    "charge": "Charging handle",
+    "tactical": "Tactical device",
+    "mount": "Mount",
+    "foregrip": "Foregrip",
+    "gas_block": "Gas block",
+    "bipod": "Bipod",
+    "launcher": "Launcher",
+    "flashlight": "Flashlight",
+    "equipment": "Equipment",
+    "catch": "Catch",
+    "hammer": "Hammer",
+    "trigger": "Trigger",
+    "nvg": "Night vision"
+  }
+}

@@ -1,0 +1,21 @@
+# 비밀 정보 (토큰 등) - 절대 올리지 않기
+.env
+
+# 파이썬 가상환경 / 임시 파일
+.venv/
+__pycache__/
+*.pyc
+
+# tarkov.dev에서 받아온 캐시 (다시 받을 수 있음)
+cache/
+
+# 사람마다 다른 기록·설정
+user_data/
+
+# 이 PC 전용 바로가기
+*.lnk
+
+# exe 만들 때 생기는 폴더
+build/
+dist/
+*.spec

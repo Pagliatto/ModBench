@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="{{ lang }}">
+<head>
+  <meta charset="utf-8">
+  <title>{{ t('app.title') }}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <script>window.I18N = {{ i18n|tojson }};</script>
+</head>
+<body>
+  <header class="topbar">
+    <h1>{{ t('app.title') }}</h1>
+  </header>
+  <main>
+    <section class="card empty-note">{{ t('app.skeleton') }}</section>
+  </main>
+  <script src="{{ url_for('static', filename='i18n.js') }}"></script>
+</body>
+</html>
