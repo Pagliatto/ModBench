@@ -553,6 +553,16 @@ function renderPick() {
   const tools = el("div", "b-pick-tools");
   tools.append(sort, only, onlyFav);
   head.append(search, tools);
+  if (!row.slot.required) {
+    // 빼기: 다른 줄과 달리 버튼으로 보이게 (사용자 2026-12-01: 버튼처럼 안 보임) — 빨간 테두리 + ✕, 이미 비었으면 회색 '비어 있음'
+    // 목록 위(머리 칸)에 둬서 목록을 내려도 따라다님 (사용자 2026-12-02: 상단 고정)
+    const remove = el("button", "b-remove" + (current ? "" : " empty"));
+    remove.type = "button";
+    remove.append(xIcon(), el("span", "", t(current ? "parts.remove" : "parts.removed")));
+    remove.disabled = !current;
+    remove.onclick = () => choose(row.path, null);
+    head.append(remove);
+  }
 
   box.replaceChildren(head, list);
   fillPickList(list, row, current, now);
@@ -587,15 +597,6 @@ function fillPickList(list, row, current, now) {
   const sorter = sorters[builder.pickSort] || sorters.buy;
   options.sort((a, b) => favs.has(b.part.id) - favs.has(a.part.id) || sorter(a, b));
   const rows = [];
-  if (!row.slot.required) {
-    // 빼기: 다른 줄과 달리 버튼으로 보이게 (사용자 2026-12-01: 버튼처럼 안 보임) — 빨간 테두리 + ✕, 이미 비었으면 회색 '비어 있음'
-    const remove = el("button", "b-remove" + (current ? "" : " empty"));
-    remove.type = "button";
-    remove.append(xIcon(), el("span", "", t(current ? "parts.remove" : "parts.removed")));
-    remove.disabled = !current;
-    remove.onclick = () => choose(row.path, null);
-    rows.push(remove);
-  }
   for (const o of options) rows.push(optionRow(row, o, now, current));
   if (!options.length) rows.push(el("p", "note", t("home.empty")));
   hideRoutePop();
