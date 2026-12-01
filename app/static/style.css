@@ -100,6 +100,11 @@ input.bar-ctl { display: block; flex: 1; text-align: left; }
             background: var(--card); border: 2px solid var(--line-strong); border-top: 3px solid var(--mint); border-radius: 10px;
             display: none; flex-direction: column; box-shadow: 0 12px 40px rgba(0,0,0,.6); }
 .settings[open] { display: flex; }
+.settings.mini { width: 460px; height: auto; }
+.settings.mini input[type=text], .settings.mini textarea { width: 100%; box-sizing: border-box; background: var(--bg); color: var(--text);
+  border: 1px solid var(--line-strong); border-radius: 6px; padding: 6px 10px; font: inherit; font-size: 13px; }
+.settings.mini textarea { font-family: Consolas, monospace; resize: vertical; word-break: break-all; }
+.settings.mini input:focus, .settings.mini textarea:focus { outline: none; border-color: var(--mint); }
 .settings::backdrop { background: rgba(0, 0, 0, .62); }
 .set-head { display: flex; align-items: center; justify-content: space-between; padding: 10px 16px; background: var(--bar);
             border-bottom: 2px solid var(--line-strong); }
@@ -154,6 +159,19 @@ main { flex: 1; overflow: auto; padding: 12px 16px; }
           background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 7px 12px; }
 .recent > b { color: var(--mint); margin-right: 4px; }
 .recent .note { margin: 0; }
+.recent .chip { box-sizing: border-box; height: 30px; display: inline-flex; align-items: center; } /* 최근 본 총·내 조립 줄 칩 높이 하나로 */
+/* 내 조립 줄: 이름 + 총 짧은 이름 + 지우기(✕). 맨 끝에 [코드 불러오기] */
+.build-chip { gap: 0; padding: 0 !important; overflow: hidden; }
+.build-chip .build-open { height: 100%; padding: 0 8px 0 12px; background: none; border: 0; color: var(--text); font: inherit;
+                          font-weight: 700; cursor: pointer; }
+.build-chip .build-gun { padding-right: 6px; font-size: 12px; color: var(--muted); }
+.build-chip .build-del { width: 26px; height: 100%; display: inline-flex; align-items: center; justify-content: center; padding: 0;
+                         background: none; border: 0; border-left: 1px solid var(--line-strong); color: var(--muted); cursor: pointer; }
+.build-chip .build-del svg { display: block; }
+.build-chip .build-open:hover { color: var(--mint); }
+.build-chip .build-del:hover { color: #ffb4b4; background: rgba(240, 123, 123, .12); }
+.build-chip.gone .build-open { color: var(--muted); text-decoration: line-through; }
+.chip.import { margin-left: auto; border-color: var(--mint); color: var(--mint); background: var(--mint-bg); }
 .types { display: flex; gap: 6px; flex-wrap: wrap; }
 .tools { display: flex; gap: 16px; align-items: center; margin: 12px 0; padding-top: 12px; border-top: 1px solid var(--line);
          color: var(--muted); }
@@ -201,6 +219,9 @@ main { flex: 1; overflow: auto; padding: 12px 16px; }
 /* 조립 화면 (사용자: 미세하지 않게 → 굵은 테두리·층 대비·고른 줄 민트) */
 .b-top { display: flex; gap: 10px; align-items: center; margin-bottom: 10px; }
 .b-top h2 { flex: 1; min-width: 0; margin: 0; font-size: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.saved-name { flex: none; max-width: 200px; padding: 3px 10px; border: 1px solid var(--gold); border-radius: 12px; color: var(--gold);
+              background: rgba(255, 210, 63, .1); font-size: 12px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.saved-name[hidden] { display: none; }
 .b-grid { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 12px; align-items: start; }
 .b-left { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .b-gun { border-width: 2px; border-color: var(--line-strong); }

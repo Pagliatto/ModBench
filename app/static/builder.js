@@ -5,6 +5,7 @@
 const builder = {
   data: null,      // /api/gun/<id> 응답
   gunId: null,
+  saved: null,     // 저장한 조립을 열었으면 {id, name} (builds.js, [저장]이 그 조립을 고침)
   build: {},       // 경로 → 부품 id
   base: null,      // 기본 조립의 수치 (비교 기준)
   selPath: null,   // 고른 자리 경로
@@ -31,7 +32,9 @@ async function openBuilder(gunId) {
     const data = await api("/api/gun/" + encodeURIComponent(gunId));
     if (ticket !== builder.loading) return;
     builder.data = data;
-    resetBuild();
+    resetBuild(); // 기본 조립 = 비교 기준
+    // 저장한 조립·공유 코드로 열었으면 그 조립을 끼움 (builds.js). 아니면 저장한 조립과 상관없는 새 조립
+    if (!applyPendingBuild()) { builder.saved = null; renderBuildTitle(); }
   } catch (error) {
     if (ticket !== builder.loading) return;
     $("bMsg").textContent = error.message === t("common.unknownError") ? t("build.notFound") : error.message;
@@ -41,6 +44,8 @@ async function openBuilder(gunId) {
 function closeBuilder() {
   builder.loading++;
   builder.gunId = null;
+  builder.saved = null;
+  pendingBuild = null; // 열던 저장 조립은 취소 (builds.js)
   builder.data = null;
 }
 
@@ -174,6 +179,7 @@ function renderBuilder() {
   $("bMsg").textContent = "";
   $("bBody").hidden = false;
   $("bTitle").textContent = builder.data.gun.name;
+  renderBuildTitle();
   const img = $("bImg");
   img.hidden = !builder.data.gun.image;
   if (builder.data.gun.image) img.src = builder.data.gun.image;

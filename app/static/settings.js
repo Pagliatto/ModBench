@@ -44,14 +44,15 @@ function setSection(title, help) {
 
 // ---------- 위쪽 줄 요약 칩 ----------
 
-// "캐릭터 27 · 퀘스트 116" (로그를 못 읽으면 붉은 칩). 누르면 설정 '내 진행' 탭
+// "Lv.27" 만 (사용자 2026-12-01: 퀘스트 수는 숨김, 설정 '내 진행' 탭에서 봄). 누르면 그 탭.
+// 게임 로그를 못 읽으면 칩만 붉게 + 마우스를 올리면 이유
 function renderProgressChip() {
   const chip = $("progressChip");
   if (!state.data) { chip.hidden = true; return; }
   const q = state.data.data.quests || {};
   const bad = q.state === "noFolder" || q.state === "error";
-  const key = q.state === "ok" ? "settings.chip" : bad ? "settings.chipNoLog" : "settings.chipReading";
-  chip.textContent = t(key, { level: state.data.settings.playerLevel, n: q.done });
+  chip.textContent = t("settings.chip", { level: state.data.settings.playerLevel });
+  chip.title = bad ? t("settings.chipNoLog") : t("settings.chipHint");
   chip.className = "progress-chip bar-ctl" + (bad ? " warn" : "");
   chip.hidden = false;
 }

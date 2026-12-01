@@ -6,6 +6,8 @@
 - favorites   : 즐겨찾기한 총 id (누른 순서, 최대 FAVORITES_MAX개)
 - partFavorites : 즐겨찾기한 부품 id (조립 화면 부품 고르기의 별, 최대 PART_FAVORITES_MAX개)
 - gameDir     : 게임 설치 폴더 (로그를 읽어 끝낸 퀘스트를 앎). 비어 있으면 흔한 위치를 자동으로 찾음
+- builds      : 저장한 조립 [{"id", "name", "gun", "code", "saved"}] (최대 BUILDS_MAX개, 새것이 앞).
+                code 는 화면이 만든 공유 코드 (builder.js buildCode). 서버는 모양만 확인하고 풀지 않음
 - lang        : 화면 언어 ("ko"·"en"). 비어 있으면 윈도우 언어를 따름 (i18n.current_lang)
 
 - 파일이 없으면 기본값으로 시작
@@ -33,12 +35,21 @@ PART_FAVORITES_MAX = 3000  # 부품은 2,300개 정도
 MAX_LEVEL_GUARD = 1000  # 데이터가 없을 때 받아들이는 최대값 (이상한 숫자 거르기용)
 
 LANG_CODE = re.compile("[a-z]{2}")
+BUILDS_MAX = 200
+BUILD_NAME_MAX = 40
+BUILD_CODE = re.compile(r"MB\d-[A-Za-z0-9_-]{1,6000}")  # 공유 코드 모양 (builder.js buildCode)
+HEX_ID = re.compile(r"[0-9a-f]{1,64}")
+CONTROL = re.compile("[%s-%s%s]" % (chr(0), chr(31), chr(127)))  # 줄바꿈·탭 같은 조절 글자
 
 _lock = threading.Lock()
 
 
 class SettingsReadError(Exception):
     """설정 파일이 있는데 읽지 못함 (잠김 등). 기본값으로 덮어쓰면 기록을 잃으므로 멈춤"""
+
+
+class BuildsFullError(Exception):
+    """저장한 조립이 BUILDS_MAX 개라 새로 저장할 수 없음 (옛 조립을 말없이 지우지 않음)"""
 
 
 class SettingsWriteError(Exception):
@@ -78,7 +89,40 @@ def _clean(raw) -> dict:
         "gameDir": raw["gameDir"] if isinstance(raw.get("gameDir"), str) and len(raw["gameDir"]) <= 500 else "",
         # 어떤 언어가 있는지는 i18n 이 앎 → 여기서는 모양만 (영문 소문자 2글자), 사전에 없는 언어면 i18n 이 윈도우 언어로
         "lang": raw["lang"] if isinstance(raw.get("lang"), str) and LANG_CODE.fullmatch(raw["lang"]) else "",
+        "builds": _build_list(raw.get("builds")),
     }
+
+
+def build_name(value) -> str | None:
+    """조립 이름: 앞뒤 공백·줄바꿈 같은 조절 글자를 빼고 1~BUILD_NAME_MAX 글자. 아니면 None"""
+    if not isinstance(value, str):
+        return None
+    name = CONTROL.sub(" ", value).strip()
+    return name[:BUILD_NAME_MAX] if name else None
+
+
+def valid_build(entry) -> dict | None:
+    """저장한 조립 하나를 올바른 모양으로. 이상하면 None (그 조립만 버림)"""
+    if not isinstance(entry, dict):
+        return None
+    name = build_name(entry.get("name"))
+    ok = (name and all(isinstance(entry.get(k), str) and HEX_ID.fullmatch(entry[k]) for k in ("id", "gun"))
+          and isinstance(entry.get("code"), str) and BUILD_CODE.fullmatch(entry["code"]))
+    saved = entry.get("saved")
+    if not ok:
+        return None
+    return {"id": entry["id"], "name": name, "gun": entry["gun"], "code": entry["code"],
+            "saved": saved if isinstance(saved, (int, float)) and not isinstance(saved, bool) and saved > 0 else 0}
+
+
+def _build_list(value) -> list:
+    out, seen = [], set()
+    for entry in value if isinstance(value, list) else []:
+        clean = valid_build(entry)
+        if clean and clean["id"] not in seen:
+            seen.add(clean["id"])
+            out.append(clean)
+    return out[:BUILDS_MAX]
 
 
 def _id_list(value) -> list:
@@ -151,6 +195,28 @@ def update(changes: dict) -> dict:
         if "lang" in changes:
             merged["lang"] = changes["lang"]
         cleaned = _clean(merged)
+        _write(cleaned)
+        return cleaned
+
+
+def save_build(entry: dict) -> dict:
+    """조립 저장: 같은 id 가 있으면 그 자리를 바꾸고 맨 앞으로, 없으면 맨 앞에 새로. entry 는 valid_build 를 거친 것"""
+    with _lock:
+        current = _load_unlocked()
+        is_new = all(b["id"] != entry["id"] for b in current["builds"])
+        if is_new and len(current["builds"]) >= BUILDS_MAX:
+            raise BuildsFullError()
+        current["builds"] = [entry] + [b for b in current["builds"] if b["id"] != entry["id"]]
+        cleaned = _clean(current)
+        _write(cleaned)
+        return cleaned
+
+
+def delete_build(build_id: str) -> dict:
+    with _lock:
+        current = _load_unlocked()
+        current["builds"] = [b for b in current["builds"] if b["id"] != build_id]
+        cleaned = _clean(current)
         _write(cleaned)
         return cleaned
 
