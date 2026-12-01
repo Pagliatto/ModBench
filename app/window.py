@@ -122,14 +122,22 @@ def _prepare_webview() -> None:
 
 def _user_dir_writable() -> bool:
     """기록 폴더(user_data)를 만들고 파일을 쓸 수 있는지. Program Files·압축 파일 안 등 쓰기가 막힌 곳이면 False"""
-    probe = USER_DIR / ".write-test"
+    # 실행마다 다른 이름: 두 창을 동시에 켜도 서로의 시험 파일을 지우지 않게 (검수 21)
+    probe = USER_DIR / f".write-test-{os.getpid()}-{time.time_ns()}"
+    for attempt in range(3):  # 백신·동기화 프로그램의 잠깐 잠금이면 조금 뒤 다시
+        try:
+            USER_DIR.mkdir(exist_ok=True)
+            probe.write_bytes(b"")
+            break
+        except OSError:
+            if attempt == 2:
+                return False
+            time.sleep(0.3)
     try:
-        USER_DIR.mkdir(exist_ok=True)
-        probe.write_bytes(b"")
         probe.unlink()
-        return True
     except OSError:
-        return False
+        pass  # 쓰기는 됐음. 지우기만 못 한 것은 실행을 막을 이유가 아님
+    return True
 
 
 def _show_message(title: str, text: str) -> None:
