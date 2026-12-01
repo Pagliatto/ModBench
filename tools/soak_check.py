@@ -199,6 +199,8 @@ def main() -> None:
                   f"서버 {row['rssMB']:6.1f}MB 스레드 {row['threads']:2}  데이터 확인 {row['dataChecks']}(새 {row['dataChanged']})")
         driver.wait()
         srv.shutdown()
+        # 몇 시간 도는 동안 build/ 가 지워질 수 있음 (exe 만들기·업데이트 시험이 build/ 를 비움) → 저장 직전에 다시 만듦
+        out.mkdir(parents=True, exist_ok=True)
         report = (work / "user_data" / "report.txt")
         if report.exists():
             shutil.copy(report, out / "report.txt")
