@@ -64,6 +64,9 @@
       sent.set(key, now);
       count++;
       const body = { file: name, line: row, type };
+      // 자세한 오류 기록용 원문 (이 PC 의 user_data/error_detail.log 에만, report.txt 에는 안 들어감)
+      const detail = [error && error.message ? String(error.message) : String(message || ""), error && error.stack ? String(error.stack) : ""].join("\n");
+      body.detail = detail.slice(0, 4000);
       const where = screen();
       if (where) body.screen = where;
       if (hint) body.hint = hint;

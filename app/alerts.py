@@ -5,12 +5,13 @@
 - LOG-01  게임 로그를 읽지 못함          (끝낸 퀘스트 읽기 오류. 폴더를 못 찾은 것은 위쪽 줄 칩이 알려 줌)
 - SAVE-01 설정 파일을 읽지 못함          (settings.SettingsReadError)
 - SAVE-02 설정을 저장하지 못함           (settings.SettingsWriteError, 권한·읽기 전용 등)
+- UPD-01  새 버전 확인 실패             (깃허브에 연결 못 함, 다시 시도까지 모두 실패했을 때만)
 예상 못 한 오류(ERR-…)는 report_log 가 따로 모음
 """
 
 import platform
 
-from app import catalog, settings, tarkov_api
+from app import catalog, settings, tarkov_api, updater
 from app.version import VERSION
 
 
@@ -26,6 +27,9 @@ def collect() -> list[str]:
         codes.append("SAVE-01")
     if problems["write"]:
         codes.append("SAVE-02")
+    update = updater.state()
+    if update.get("check_finished") and update.get("check_error") and not update.get("latest"):
+        codes.append("UPD-01")  # 다시 시도까지 모두 실패했을 때만
     return codes
 
 

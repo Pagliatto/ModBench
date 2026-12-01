@@ -47,6 +47,9 @@
     </button>
   </header>
 
+  <!-- 새 버전 안내 띠 (update.js, 서버 app/updater.py) -->
+  <div class="update-banner" id="updateBanner" role="status" hidden></div>
+
   <main id="home">
     <section class="recent" id="recent"></section>
     <section class="recent builds" id="builds"></section>
@@ -120,6 +123,13 @@
     </div>
   </dialog>
 
+  <!-- 처음 설정: 캐릭터·상인 레벨 (settings.js maybeOpenSetup) -->
+  <dialog class="settings setup" id="setupDialog" aria-labelledby="setupTitle">
+    <div class="set-head"><h2 id="setupTitle">{{ t('setup.title') }}</h2></div>
+    <div class="set-item" id="setupBody"></div>
+    <div class="setup-foot"><button type="button" class="btn primary" id="setupStart">{{ t('setup.start') }}</button></div>
+  </dialog>
+
   <!-- 조건 맞춤 추천 창 (recommend.js, 서버 app/recommend.py) -->
   <dialog class="settings rec" id="recDialog" aria-labelledby="recTitle">
     <div class="set-head">
@@ -155,6 +165,7 @@
   <script src="{{ static_url('builds.js') }}"></script>
   <script src="{{ static_url('recommend.js') }}"></script>
   <script src="{{ static_url('alerts.js') }}"></script>
+  <script src="{{ static_url('update.js') }}"></script>
   <script src="{{ static_url('settings.js') }}"></script>
 </body>
 </html>
