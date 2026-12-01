@@ -92,6 +92,7 @@ main { flex: 1; overflow: auto; padding: 12px 16px; }
 .star:hover { color: var(--gold); border-color: var(--gold); }
 .star.on { color: var(--gold); border-color: var(--gold); }
 .star-icon { width: 16px; height: 16px; display: block; flex: none; }
+.star.inline { position: static; flex: none; width: 26px; height: 26px; }  /* 부품 줄 맨 앞 별 */
 .chip.fav { display: inline-flex; align-items: center; justify-content: center; gap: 5px; color: #ffdb73; }
 .chip.fav .star-icon { width: 14px; height: 14px; }
 .chip.fav.on { background: rgba(255, 210, 63, .14); border-color: var(--gold); color: var(--gold); }
@@ -103,7 +104,7 @@ main { flex: 1; overflow: auto; padding: 12px 16px; }
 .b-left { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .b-gun { border-width: 2px; border-color: var(--line-strong); }
 /* 총 카드는 크기를 고정: 부품에 마우스를 옮길 때 글자 길이가 바뀌어도 흔들리지 않게 (사용자: 지진) */
-.b-gun-top { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); gap: 12px; align-items: center; height: 168px; }
+.b-gun-top { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); gap: 12px; align-items: center; height: 196px; }
 .b-photo { height: 130px; background: var(--bg); border-radius: 8px; display: flex; align-items: center; justify-content: center; overflow: hidden; }
 .b-photo img { max-width: 100%; max-height: 100%; object-fit: contain; }
 .b-gauges { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
@@ -126,11 +127,13 @@ main { flex: 1; overflow: auto; padding: 12px 16px; }
 .g-value { font-size: 12px; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; height: 20px; line-height: 20px; }
 .g-value b { font-size: 15px; }
 .g-base { font-size: 11px; margin-left: 6px; }
-.g-info { display: flex; gap: 6px; flex-wrap: nowrap; height: 26px; overflow: hidden; }
+.g-info { display: flex; gap: 6px; flex-wrap: wrap; align-content: flex-start; height: 56px; }  /* 좁으면 두 줄 (높이 고정 = 안 흔들림) */
 .g-chip { font-size: 12px; color: var(--muted); background: var(--tile); border: 1px solid var(--line-strong); border-radius: 6px; padding: 3px 8px; white-space: nowrap; }
-.g-chip.w { min-width: 150px; } /* 무게 칸: +0.171 이 붙었다 빠져도 옆 칸이 안 밀리게 */
-.g-chip.cap { min-width: 104px; }
+.g-chip.w { min-width: 140px; } /* 무게 칸: +0.171 이 붙었다 빠져도 옆 칸이 안 밀리게 */
+.g-chip.cap { min-width: 96px; }
 .g-chip b { color: var(--text); }
+/* 좋아짐 초록 / 나빠짐 빨강 (게이지 값·변화 막대 글자·부품 수치 줄·미리보기) */
+.up { color: #6fe0a0 !important; } .down { color: #ff8f8f !important; }
 .b-sum { margin: 10px 0 0; padding: 6px 10px; border-left: 4px solid var(--mint); background: var(--mint-bg); border-radius: 0 6px 6px 0; }
 .b-h { margin: 0 0 8px; font-size: 14px; }
 .b-tree { padding: 10px 8px; }

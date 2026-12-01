@@ -163,6 +163,16 @@ def api_favorite():
     return jsonify(_levels_view(settings.set_favorite(gun_id, on)))
 
 
+@app.post("/api/part-favorite")
+def api_part_favorite():
+    """부품 즐겨찾기 켜기/끄기 {"id": 부품id, "on": true/false}"""
+    body = _json_body()
+    part_id, on = body.get("id"), body.get("on")
+    if not isinstance(part_id, str) or not 0 < len(part_id) <= 64 or not isinstance(on, bool):
+        abort(400)
+    return jsonify(_levels_view(settings.set_favorite(part_id, on, key="partFavorites")))
+
+
 def serve(port: int = PORT) -> None:
     """서버 켜기 (브라우저 방식·프로그램 창 방식이 같이 씀). 끝날 때까지 돌아오지 않음"""
     tarkov_api.update_in_background()  # 화면을 막지 않고 뒤에서 데이터 확인

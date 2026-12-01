@@ -107,7 +107,9 @@
     "slots": "부품 자리",
     "requiredNote": "* 꼭 있어야 하는 자리. 줄을 누르면 오른쪽에서 부품을 골라요.",
     "pickSearch": "부품 이름 검색",
-    "rpm": "{n}발/분"
+    "rpm": "{n}발/분",
+    "sortFav": "즐겨찾기 먼저",
+    "onlyFav": "즐겨찾기만"
   },
   "footer": {
     "refresh": "다시 받기",

@@ -328,9 +328,11 @@ let saveQueue = Promise.resolve();
 let pendingSaves = 0;
 function queueSave(task) {
   pendingSaves++;
-  saveQueue = saveQueue.then(task).catch((error) => {
+  saveQueue = saveQueue.then(task).catch(async (error) => {
     $("dataMsg").textContent = error.message;
-    return loadHome(); // 실패하면 서버에 실제로 저장된 값으로 화면을 다시 맞춤
+    // 실패하면 서버에 실제로 저장된 값으로 화면을 다시 맞춤 (조립 화면이면 부품 즐겨찾기도)
+    await loadHome();
+    if (!$("build").hidden) await builderRefresh();
   }).finally(() => { pendingSaves--; });
   return saveQueue;
 }

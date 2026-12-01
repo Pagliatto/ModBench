@@ -107,7 +107,9 @@
     "slots": "Slots",
     "requiredNote": "* Required slot. Click a row to choose a part on the right.",
     "pickSearch": "Search parts",
-    "rpm": "{n} rpm"
+    "rpm": "{n} rpm",
+    "sortFav": "Favorites first",
+    "onlyFav": "Favorites only"
   },
   "footer": {
     "refresh": "Refresh data",

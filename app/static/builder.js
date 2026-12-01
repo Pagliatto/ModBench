@@ -11,6 +11,7 @@ const builder = {
   pickSearch: "",
   pickSort: "buy",
   pickOnlyBuyable: false,
+  pickOnlyFav: false,
   loading: 0,      // 늦게 온 응답이 새 총을 덮지 않게 (요청 번호)
 };
 
@@ -335,7 +336,7 @@ function renderPick() {
   // 검색: 입력 칸은 그대로 두고 목록만 다시 그림 (한글 조합 중에 칸이 바뀌면 글자가 끊김)
   search.oninput = () => { builder.pickSearch = search.value; fillPickList(list, row, current, now); };
   const sort = el("select");
-  for (const [value, key] of [["buy", "home.sortBuy"], ["name", "home.sortName"], ["ergoDesc", "home.sortErgoDesc"],
+  for (const [value, key] of [["buy", "home.sortBuy"], ["fav", "build.sortFav"], ["name", "home.sortName"], ["ergoDesc", "home.sortErgoDesc"],
     ["ergoAsc", "home.sortErgoAsc"], ["recoilDesc", "home.sortRecoilDesc"], ["recoilAsc", "home.sortRecoilAsc"]]) {
     const opt = el("option", "", t(key));
     opt.value = value;
@@ -349,8 +350,14 @@ function renderPick() {
   cb.checked = builder.pickOnlyBuyable;
   cb.onchange = () => { builder.pickOnlyBuyable = cb.checked; renderPick(); };
   only.append(cb, " " + t("home.onlyBuyable"));
+  const onlyFav = el("label", "check");
+  const fcb = el("input");
+  fcb.type = "checkbox";
+  fcb.checked = builder.pickOnlyFav;
+  fcb.onchange = () => { builder.pickOnlyFav = fcb.checked; renderPick(); };
+  onlyFav.append(fcb, " " + t("build.onlyFav"));
   const tools = el("div", "b-pick-tools");
-  tools.append(sort, only);
+  tools.append(sort, only, onlyFav);
   head.append(search, tools);
 
   box.replaceChildren(head, list);
@@ -366,12 +373,15 @@ function fillPickList(list, row, current, now) {
   });
   options = options.filter(({ part }) => {
     if (builder.pickOnlyBuyable && !NOW_STATES.includes(part.buy)) return false;
+    if (builder.pickOnlyFav && !partFavs().has(part.id)) return false;
     const hay = part.name.toLowerCase() + " " + part.shortName.toLowerCase();
     return words.every((w) => hay.includes(w));
   });
+  const favs = partFavs();
   const byName = (a, b) => a.part.name.localeCompare(b.part.name, window.LANG);
   const sorters = {
     buy: (a, b) => BUY_ORDER[a.part.buy] - BUY_ORDER[b.part.buy] || b.after.ergo - a.after.ergo || byName(a, b),
+    fav: (a, b) => favs.has(b.part.id) - favs.has(a.part.id) || BUY_ORDER[a.part.buy] - BUY_ORDER[b.part.buy] || byName(a, b),
     name: byName,
     ergoDesc: (a, b) => b.after.ergo - a.after.ergo || byName(a, b),
     ergoAsc: (a, b) => a.after.ergo - b.after.ergo || byName(a, b),
@@ -413,12 +423,45 @@ function optionRow(row, o, now, current) {
   preview.append(previewPart("stats.ergo", now.ergo, after.ergo, true), previewPart("stats.recoilV", now.recoilV, after.recoilV, false));
   info.append(preview);
   if (conflict) info.append(el("span", "b-opt-conflict", t("parts.conflict", { name: conflict.name })));
-  div.append(partIcon(part, "b-icon big"), info, firstBadge(part));
+  div.append(partStar(part), partIcon(part, "b-icon big"), info, firstBadge(part));
   div.onclick = () => { if (!conflict) choose(row.path, part.id); };
   // 마우스를 올리면 위 게이지에 바뀔 만큼 미리 보기
   div.onmouseenter = () => renderStats(after);
   div.onmouseleave = () => renderStats();
   return div;
+}
+
+// ---------- 부품 즐겨찾기 (별) ----------
+
+function partFavs() {
+  return new Set(builder.data.settings.partFavorites || []);
+}
+
+function partStar(part) {
+  const on = partFavs().has(part.id);
+  const star = el("button", "star inline" + (on ? " on" : ""));
+  star.append(starIcon(on));
+  star.type = "button";
+  star.title = t(on ? "home.favRemove" : "home.favAdd");
+  star.setAttribute("aria-label", star.title);
+  star.setAttribute("aria-pressed", String(on));
+  star.onclick = (e) => { e.stopPropagation(); togglePartFavorite(part.id, !on); };
+  star.onkeydown = (e) => e.stopPropagation();
+  return star;
+}
+
+function togglePartFavorite(id, on) {
+  // 바로 바꿔 보여 주고, 저장은 줄을 세움 (home.js 의 queueSave: 누른 순서대로)
+  const now = builder.data.settings.partFavorites || [];
+  builder.data.settings.partFavorites = on ? [...now.filter((x) => x !== id), id] : now.filter((x) => x !== id);
+  renderPick();
+  queueSave(async () => {
+    const saved = await api("/api/part-favorite", { id, on });
+    if (pendingSaves === 1 && builder.data) {
+      builder.data.settings = saved;
+      renderPick();
+    }
+  });
 }
 
 function previewPart(label, from, to, higherIsBetter) {
