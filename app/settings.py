@@ -41,6 +41,18 @@ class SettingsReadError(Exception):
     """설정 파일이 있는데 읽지 못함 (잠김 등). 기본값으로 덮어쓰면 기록을 잃으므로 멈춤"""
 
 
+class SettingsWriteError(Exception):
+    """설정을 저장하지 못함 (폴더 권한·읽기 전용·잠금). 바꾼 내용은 저장되지 않음"""
+
+
+# 알림함(alerts.py)용: 마지막으로 읽기·쓰기를 했을 때 실패했는지 (성공하면 다시 False)
+_problems = {"read": False, "write": False}
+
+
+def file_problems() -> dict:
+    return dict(_problems)
+
+
 def _whole(value, low: int, high: int):
     """정상 범위의 정수면 그 값, 아니면 None (참/거짓·소수·문자열·아주 큰 값 모두 거름)"""
     if isinstance(value, bool) or not isinstance(value, int):
@@ -84,6 +96,16 @@ def load() -> dict:
 
 
 def _load_unlocked() -> dict:
+    try:
+        value = _read_unlocked()
+    except SettingsReadError:
+        _problems["read"] = True
+        raise
+    _problems["read"] = False
+    return value
+
+
+def _read_unlocked() -> dict:
     raw = None
     for attempt in range(3):
         try:
@@ -156,6 +178,16 @@ def set_favorite(gun_id: str, on: bool, key: str = "favorites") -> dict:
 
 
 def _write(value: dict) -> None:
+    """저장. 실패하면 SettingsWriteError (화면에 안내, 알림함 SAVE-02)"""
+    try:
+        _write_file(value)
+    except OSError as error:
+        _problems["write"] = True
+        raise SettingsWriteError(SETTINGS_FILE.name) from error
+    _problems["write"] = False
+
+
+def _write_file(value: dict) -> None:
     """임시 파일에 쓰고 바꿔치기 (쓰는 도중 꺼져도 옛 파일이 안 깨짐)"""
     SETTINGS_FILE.parent.mkdir(parents=True, exist_ok=True)
     temp = None

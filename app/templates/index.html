@@ -6,6 +6,7 @@
   <link rel="icon" type="image/svg+xml" href="{{ static_url('icons/favicon.svg') }}">
   <link rel="stylesheet" href="{{ static_url('style.css') }}">
   <script>window.I18N = {{ i18n|tojson }}; window.LANG = {{ lang|tojson }};</script>
+  <script src="{{ static_url('errors.js') }}"></script><!-- 화면 오류 기록: 다른 화면 파일보다 먼저 -->
 </head>
 <body>
   <header class="topbar">
@@ -16,6 +17,25 @@
     <input id="search" class="search bar-ctl" type="search" placeholder="{{ t('home.searchPlaceholder') }}" autocomplete="off">
     <!-- 내 진행 요약 (캐릭터 레벨·끝낸 퀘스트): 누르면 설정 창 '내 진행' 탭 -->
     <button id="progressChip" type="button" class="progress-chip bar-ctl" title="{{ t('settings.chipHint') }}" hidden></button>
+    <!-- 알림함: 문제가 생기면 숫자 배지 + 신고 버튼 (alerts.js, 서버 app/alerts.py·report_log.py) -->
+    <div class="alerts">
+      <button id="alertsBtn" type="button" class="icon-btn bar-ctl" title="{{ t('alerts.title') }}" aria-label="{{ t('alerts.title') }}" aria-haspopup="dialog" aria-controls="alertsPop" aria-expanded="false">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+        <span class="al-badge" id="alertsBadge" aria-hidden="true" hidden></span>
+      </button>
+      <section class="al-pop" id="alertsPop" role="dialog" aria-labelledby="alertsTitle" hidden>
+        <h2 id="alertsTitle">{{ t('alerts.title') }}</h2>
+        <div class="al-list" id="alertsList" role="status"></div>
+        <p class="al-help" id="alertsHelp" hidden>{{ t('alerts.reportHelp') }}</p>
+        <div class="al-actions" id="alertsActions">
+          <button type="button" class="btn" id="alertsCopy">{{ t('alerts.copy') }}</button>
+          <button type="button" class="btn" id="alertsFile">{{ t('alerts.openFile') }}</button>
+        </div>
+        <p class="al-note">{{ t('alerts.noLogFiles') }}</p>
+        <p class="al-msg" id="alertsMsg"></p>
+        <button type="button" class="btn al-ack" id="alertsAck" hidden>{{ t('alerts.ack') }}</button>
+      </section>
+    </div>
     <button id="settingsBtn" type="button" class="icon-btn bar-ctl" title="{{ t('settings.title') }}" aria-label="{{ t('settings.title') }}">
       <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
     </button>
@@ -98,6 +118,7 @@
   <script src="{{ static_url('i18n.js') }}"></script>
   <script src="{{ static_url('home.js') }}"></script>
   <script src="{{ static_url('builder.js') }}"></script>
+  <script src="{{ static_url('alerts.js') }}"></script>
   <script src="{{ static_url('settings.js') }}"></script>
 </body>
 </html>

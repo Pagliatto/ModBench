@@ -1,0 +1,62 @@
+name: Bug report (버그 신고)
+description: Something looks wrong, doesn't work, or shows wrong numbers (화면 이상·작동 안 함·수치 오류)
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! Filling in the fields below helps a lot. / 신고해 주셔서 고마워요!
+        ⚠ **Don't upload game log files (the Logs folder).** They contain your login information.
+        ⚠ **게임 로그 파일(Logs 폴더)은 올리지 마세요.** 로그인 정보가 들어 있어요.
+  - type: dropdown
+    id: screen
+    attributes:
+      label: Where did it happen? (어느 화면에서 생겼나요?)
+      options:
+        - Home — gun list (홈 — 총 목록)
+        - Builder — parts, stats (조립 화면 — 부품·수치)
+        - Where to get it — trader, flea, barter (구하는 법 — 상인·플리·교환)
+        - Finished quests from the game log (끝낸 퀘스트 — 게임 로그)
+        - Settings (설정 창)
+        - Starting / installing the program (실행·설치)
+        - Not sure (잘 모르겠어요)
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened? (무슨 일이 있었나요?)
+      description: What did you do, and what happened? (무엇을 했더니 어떻게 됐는지)
+      placeholder: e.g. I put a grip on the M4A1 and the ergonomics didn't change.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What should have happened? (원래는 어떻게 되어야 하나요?)
+      description: If a number is wrong, what does the game show? (수치가 틀렸으면 게임에서는 얼마로 보이나요?)
+      placeholder: e.g. In game the ergonomics is 52.
+  - type: textarea
+    id: screenshot
+    attributes:
+      label: Screenshot (화면 사진)
+      description: Drag and drop an image here. (사진을 끌어다 놓으면 올라가요)
+  - type: textarea
+    id: report
+    attributes:
+      label: report.txt (신고용 기록)
+      description: Paste from 🔔 Copy info, or drag `report.txt` here (🔔 → Open log file location). It has no personal info. (🔔 [내용 복사] 를 붙여 넣거나 🔔 → [기록 파일 위치 열기] 의 `report.txt` 를 끌어다 놓아 주세요. 개인 정보는 없어요)
+  - type: input
+    id: version
+    attributes:
+      label: ModBench version (버전)
+      description: Shown in Settings → About · Report. (설정 → 정보·신고)
+      placeholder: e.g. 0.1.0
+  - type: dropdown
+    id: language
+    attributes:
+      label: Language (언어)
+      options:
+        - English
+        - 한국어

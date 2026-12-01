@@ -6,11 +6,13 @@
 실행: python -m app.server [--open] [--port 번호]
 """
 
+import atexit
 import platform
 
 from flask import Flask, abort, jsonify, render_template, request, url_for
+from werkzeug.exceptions import HTTPException
 
-from app import catalog, i18n, paths, settings, tarkov_api
+from app import alerts, catalog, i18n, paths, report_log, settings, tarkov_api
 from app.version import VERSION
 
 HOST = "127.0.0.1"  # 이 PC 에서만 열림
@@ -104,6 +106,21 @@ def data_error(error):
 def settings_error(error):
     """설정 파일이 잠겨 못 읽음: 기본값으로 덮어쓰지 않고 안내만"""
     return jsonify({"error": i18n.t("settings.readFailed", _page_lang())}), 503
+
+
+@app.errorhandler(settings.SettingsWriteError)
+def settings_write_error(error):
+    """설정을 저장하지 못함 (폴더 권한·읽기 전용): 안내 + 알림함 SAVE-02"""
+    return jsonify({"error": i18n.t("settings.writeFailed", _page_lang())}), 503
+
+
+@app.errorhandler(Exception)
+def unexpected_error(error):
+    """예상 못 한 오류: 원문 대신 코드만 화면에 (RaidBriefer 방식, report_log)"""
+    if isinstance(error, HTTPException):
+        return error  # 400·403·404 같은 정상 응답은 그대로
+    code = report_log.record_error(error)
+    return jsonify({"error": i18n.t("common.errorCode", _page_lang(), code=code)}), 500
 
 
 @app.route("/api/home")
@@ -221,8 +238,54 @@ def api_part_favorite():
     return jsonify(_levels_view(settings.set_favorite(part_id, on, key="partFavorites")))
 
 
+RECENT_LINES = 30  # 신고 내용에 붙이는 report.txt 최근 줄 수
+
+
+@app.route("/api/alerts")
+def api_alerts():
+    """알림함: 켜진 알림 코드 + 확인 안 한 예상 못 한 오류 (뜻·문장은 화면 사전)"""
+    codes = alerts.collect()
+    report_log.note_alerts(codes)
+    return jsonify({"codes": codes, "errors": report_log.unacked_errors()})
+
+
+@app.route("/api/report-info")
+def api_report_info():
+    """[내용 복사]용: 버전·Windows·report.txt 최근 기록 (안전한 내용만, report_log 참고)"""
+    return jsonify({**alerts.report_info(), "recent": report_log.render(limit=RECENT_LINES)})
+
+
+@app.post("/api/report/ack")
+def api_report_ack():
+    """알림함 [확인했어요]: 화면이 본 오류(순번 upto 까지)를 알림함에서 지움 (report.txt 기록은 남김)"""
+    upto = _json_body().get("upto")
+    if upto is not None and not (isinstance(upto, int) and not isinstance(upto, bool) and upto >= 0):
+        abort(400)
+    return jsonify({"ok": True, "acked": report_log.ack(upto)})
+
+
+@app.post("/api/report/js-error")
+def api_report_js_error():
+    """화면 오류: 우리 화면 파일 이름·줄·오류 종류만 (errors.js)"""
+    body = _json_body()
+    code = report_log.record_js_error(body.get("file"), body.get("line"), body.get("type"), body.get("screen"), body.get("hint"))
+    if code is None:
+        abort(400)
+    return jsonify({"code": code})
+
+
+@app.post("/api/report/open-folder")
+def api_report_open_folder():
+    """알림함 [파일 위치 열기]: 탐색기에서 report.txt 를 골라 둔 채로 연다"""
+    _json_body()
+    return jsonify({"ok": report_log.open_folder()})
+
+
 def serve(port: int = PORT) -> None:
     """서버 켜기 (브라우저 방식·프로그램 창 방식이 같이 씀). 끝날 때까지 돌아오지 않음"""
+    report_log.install_hooks()
+    report_log.started()
+    atexit.register(report_log.stopped)
     tarkov_api.update_in_background()  # 화면을 막지 않고 뒤에서 데이터 확인
     catalog.refresh_quests(force=True)  # 게임 로그도 뒤에서 읽기 시작 (첫 읽기는 10초쯤)
     app.run(host=HOST, port=port, debug=False)

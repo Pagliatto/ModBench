@@ -23,7 +23,7 @@ async function api(path, body) {
   };
   const res = await fetch(path + (path.includes("?") ? "&" : "?") + "lang=" + encodeURIComponent(window.LANG), options);
   const json = await res.json().catch(() => ({}));
-  if (!res.ok) throw Object.assign(new Error(json.error || t("common.unknownError")), { json });
+  if (!res.ok) throw Object.assign(new Error(json.error || t("common.unknownError")), { json, fromServer: true }); // fromServer: 서버가 이미 기록함 (errors.js)
   return json;
 }
 
@@ -372,12 +372,21 @@ let pendingSaves = 0;
 function queueSave(task) {
   pendingSaves++;
   saveQueue = saveQueue.then(task).catch(async (error) => {
-    $("dataMsg").textContent = error.message;
-    // 실패하면 서버에 실제로 저장된 값으로 화면을 다시 맞춤 (조립 화면이면 부품 즐겨찾기도)
+    // 실패하면 서버에 실제로 저장된 값으로 화면을 다시 맞춤 (조립 화면이면 부품 즐겨찾기도).
+    // 안내는 다시 맞춘 **뒤에** 적음 (먼저 적으면 loadHome 의 데이터 안내가 덮어씀)
     await loadHome();
     if (!$("build").hidden) await builderRefresh();
+    showSaveError(error.message);
   }).finally(() => { pendingSaves--; });
   return saveQueue;
+}
+
+// 저장 실패 안내: 아래 데이터 줄 + (열려 있으면) 설정 창 안. 알림함 배지(SAVE-02)도 바로 다시 물음
+function showSaveError(message) {
+  $("dataMsg").textContent = message;
+  $("dataMsg").className = "warn";
+  showSettingsError(message);
+  pollAlerts();
 }
 
 function toggleFavorite(id, on) {

@@ -61,6 +61,39 @@ input.bar-ctl { display: block; flex: 1; text-align: left; }
 .icon-btn svg { display: block; }
 .icon-btn:hover { background: var(--btn-hover); border-color: var(--mint); color: var(--mint); }
 
+/* 알림함: 종 버튼 + 빨간 숫자 배지, 누르면 아래로 펼침 (RaidBriefer 방식) */
+.alerts { position: relative; flex: none; display: flex; }
+.icon-btn.has { border-color: #c25555; color: #ffb4b4; }
+.al-badge { position: absolute; top: -6px; right: -6px; min-width: 18px; height: 18px; padding: 0 4px; box-sizing: border-box;
+            border-radius: 9px; background: #e05a5a; color: #fff; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center;
+            pointer-events: none; }
+.al-badge[hidden] { display: none; }
+.al-pop { position: absolute; right: 0; top: calc(100% + 8px); z-index: 20; width: 380px; background: var(--card);
+          border: 2px solid var(--line-strong); border-top: 3px solid var(--mint); border-radius: 10px; padding: 12px 14px;
+          box-shadow: 0 12px 40px rgba(0,0,0,.6); }
+.al-pop[hidden] { display: none; }
+.al-pop h2 { margin: 0 0 8px; font-size: 15px; }
+.al-list { display: flex; flex-direction: column; gap: 6px; max-height: 300px; overflow-y: auto; }
+.al-item { display: flex; gap: 10px; align-items: flex-start; background: var(--tile); border: 1px solid #c25555;
+           border-left: 4px solid #e05a5a; border-radius: 6px; padding: 8px 10px; }
+.al-code { flex: none; font: 700 12px/18px Consolas, monospace; color: #ffb4b4; }
+.al-text { display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
+.al-text span { color: var(--muted); line-height: 1.5; }
+.al-text .al-type { font-size: 12px; }
+.al-empty { margin: 0; padding: 10px; text-align: center; color: #a3f2bf; background: rgba(63, 191, 127, .1);
+            border: 1px solid #3f9f6c; border-radius: 6px; }
+.al-help { margin: 10px 0 0; font-size: 12px; color: var(--muted); }
+.al-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 10px; }
+.al-actions .btn { height: 32px; line-height: 30px; padding: 0 8px; font-size: 13px; text-decoration: none; display: block;
+                   overflow: hidden; text-overflow: ellipsis; }
+.btn.primary { background: var(--mint-bg); border-color: var(--mint); color: var(--mint); font-weight: 700; }
+.btn.primary:hover { background: rgba(114, 228, 211, .24); }
+.al-note { margin: 8px 0 0; font-size: 12px; color: #ffcf7a; }
+.al-msg { margin: 6px 0 0; font-size: 13px; min-height: 1.4em; }
+.al-msg.ok { color: #a3f2bf; } .al-msg.bad { color: #ffb4b4; }
+.al-ack { display: block; width: 100%; height: 32px; margin-top: 6px; font-size: 13px; }
+.al-ack[hidden] { display: none; }
+
 /* 설정 창 (RaidBriefer 방식: 위 민트 줄 + 탭 + 구간마다 굵은 경계) */
 /* 높이 고정: 탭을 바꿔도 창이 위아래로 움직이지 않게 (내용이 길면 안에서 스크롤) */
 .settings { width: 600px; max-width: calc(100vw - 40px); height: min(700px, calc(100vh - 80px)); padding: 0; color: var(--text);
@@ -87,11 +120,12 @@ input.bar-ctl { display: block; flex: 1; text-align: left; }
 .set-item h3 { margin: 0 0 4px; font-size: 15px; color: var(--mint); }
 .set-help { margin: 0 0 10px; font-size: 13px; color: var(--muted); line-height: 1.6; }
 .set-warn { margin: 0 0 10px; font-size: 13px; color: #ffcf7a; }
-.set-actions { display: flex; gap: 8px; margin-top: 10px; }
+.set-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .set-actions .btn, .set-item > .btn { height: 32px; line-height: 30px; padding: 0 14px; text-decoration: none; display: inline-block; font-size: 13px; }
 .set-result { margin: 8px 0 0; font-size: 13px; min-height: 1.5em; color: var(--muted); }
 .set-result.ok { color: #a3f2bf; }
 .set-result.bad { color: #ffb4b4; }
+.set-error { margin: 12px 16px 0; padding: 8px 10px; border: 2px solid #c25555; background: rgba(240, 123, 123, .12); border-radius: 6px; }
 .set-picks { display: flex; gap: 8px; flex-wrap: wrap; }
 .set-picks .chip { height: 32px; line-height: 30px; padding: 0 14px; font-size: 13px; }
 .set-version { margin: 0 0 10px; font-size: 15px; font-weight: 700; }
@@ -204,12 +238,24 @@ main { flex: 1; overflow: auto; padding: 12px 16px; }
 .b-sum { margin: 10px 0 0; padding: 6px 10px; border-left: 4px solid var(--mint); background: var(--mint-bg); border-radius: 0 6px 6px 0; }
 .b-h { margin: 0 0 8px; font-size: 14px; }
 .b-tree { padding: 10px 8px; }
-.b-row { display: flex; align-items: center; gap: 8px; min-height: 42px; padding: 4px 8px; border-radius: 6px; cursor: pointer;
-         border: 1px solid transparent; }
+.b-row { position: relative; display: flex; align-items: center; gap: 8px; min-height: 42px; padding: 4px 8px; border-radius: 6px;
+         cursor: pointer; border: 1px solid transparent; }
 .b-row + .b-row { border-top: 1px solid var(--line); }
 .b-row:hover { background: var(--tile-hover); }
-.b-row.sel { background: var(--mint-bg); border: 2px solid var(--mint); }
-.b-row.missing { background: rgba(240, 123, 123, .12); border: 2px solid #c25555; }  /* 비어 있는 필수 자리 */
+/* 고른 줄·빈 필수 자리 테두리는 안쪽 그림자로 (테두리 두께가 바뀌면 줄 크기·나무 선이 흔들림) */
+.b-row.sel { background: var(--mint-bg); box-shadow: inset 0 0 0 2px var(--mint); }
+.b-row.missing { background: rgba(240, 123, 123, .12); box-shadow: inset 0 0 0 2px #c25555; }  /* 비어 있는 필수 자리 */
+/* 나무 선 (builder.js treeGuides): 둥근 꺾임 + 작은 점. 줄 테두리까지 덮어 위·아래 줄과 끊기지 않게 */
+.b-guides { position: absolute; left: 0; top: -1px; bottom: -1px; width: 0; pointer-events: none;
+            --tree-line: #4b5866; }
+.b-guides .g-v { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--tree-line); }
+.b-guides .g-v.down { top: calc(50% + 10px); }     /* 아래 자리가 있는 부품: 글자 밑에서 아래로 */
+/* 위에서 가운데까지 내려와 둥글게 오른쪽으로 꺾임 (꺾인 끝에 점) */
+.b-guides .g-bend { position: absolute; top: 0; height: 50%; width: 9px; margin-left: -1px; box-sizing: border-box;
+                    border-left: 2px solid var(--tree-line); border-bottom: 2px solid var(--tree-line); border-bottom-left-radius: 8px; }
+.b-guides .g-dot { position: absolute; top: 50%; width: 5px; height: 5px; margin: -2.5px 0 0 7px; border-radius: 50%;
+                   background: #6b7682; }
+.b-guides .g-dot.on { background: var(--mint); }
 .b-row.missing .b-name { color: #ffb4b4; }
 .b-sum.warn-box { border-left-color: #f07b7b; background: rgba(240, 123, 123, .14); }
 .b-missing { display: block; margin-top: 4px; color: #ffb4b4; }
