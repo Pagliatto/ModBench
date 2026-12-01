@@ -102,15 +102,24 @@ main { flex: 1; overflow: auto; padding: 12px 16px; }
 .b-grid { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 12px; align-items: start; }
 .b-left { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .b-gun { border-width: 2px; border-color: var(--line-strong); }
-.b-photo { height: 170px; background: var(--bg); border-radius: 8px; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.b-gun-top { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); gap: 12px; align-items: center; }
+.b-photo { height: 130px; background: var(--bg); border-radius: 8px; display: flex; align-items: center; justify-content: center; overflow: hidden; }
 .b-photo img { max-width: 100%; max-height: 100%; object-fit: contain; }
-.b-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
-.b-stat { background: var(--tile); border: 1px solid var(--line-strong); border-radius: 8px; padding: 8px; text-align: center;
-          display: flex; flex-direction: column; gap: 2px; }
-.b-stat-label { font-size: 12px; color: var(--muted); }
-.b-stat b { font-size: 20px; }
-.b-stat-diff { font-size: 12px; color: var(--muted); }
-.up { color: #6fe0a0 !important; } .down { color: #ff8f8f !important; }
+.b-gauges { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+/* 게이지 줄 (게임 총 정보처럼): 이름 · 막대 · 값. 바뀌는 만큼은 줄무늬 */
+.g-row { display: grid; grid-template-columns: 70px 1fr 120px; gap: 8px; align-items: center; }
+.g-label { font-size: 12px; font-weight: 700; color: #c5ccd4; }
+.g-bar { position: relative; height: 16px; background: var(--bg); border: 1px solid var(--line-strong); border-radius: 3px; overflow: hidden; }
+.g-fill { position: absolute; left: 0; top: 0; bottom: 0; background: #8d98a5; }
+.g-delta { position: absolute; top: 0; bottom: 0; }
+.g-delta.good { background: repeating-linear-gradient(135deg, #3fbf7f 0 4px, #1d5a3c 4px 8px); }
+.g-delta.bad { background: repeating-linear-gradient(135deg, #e05b5b 0 4px, #6a2525 4px 8px); }
+.g-value { font-size: 12px; text-align: right; white-space: nowrap; }
+.g-value b { font-size: 15px; }
+.g-base { font-size: 11px; margin-left: 6px; }
+.g-info { display: flex; gap: 6px; flex-wrap: wrap; }
+.g-chip { font-size: 12px; color: var(--muted); background: var(--tile); border: 1px solid var(--line-strong); border-radius: 6px; padding: 3px 8px; }
+.g-chip b { color: var(--text); }
 .b-sum { margin: 10px 0 0; padding: 6px 10px; border-left: 4px solid var(--mint); background: var(--mint-bg); border-radius: 0 6px 6px 0; }
 .b-h { margin: 0 0 8px; font-size: 14px; }
 .b-tree { padding: 10px 8px; }

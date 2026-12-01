@@ -102,11 +102,12 @@
     "weight": "무게",
     "fireRate": "연사 속도",
     "capacity": "탄창 용량",
-    "vsBase": "기본보다 {diff}",
+    "vsBase": "기본 {diff}",
     "summary": "끼운 부품 {n}개 · 지금 구할 수 있음 {now} · 조건 필요 {locked} · 다른 방법 {other}",
     "slots": "부품 자리",
     "requiredNote": "* 꼭 있어야 하는 자리. 줄을 누르면 오른쪽에서 부품을 골라요.",
-    "pickSearch": "부품 이름 검색"
+    "pickSearch": "부품 이름 검색",
+    "rpm": "{n}발/분"
   },
   "footer": {
     "refresh": "다시 받기",

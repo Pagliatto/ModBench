@@ -102,11 +102,12 @@
     "weight": "Weight",
     "fireRate": "Fire rate",
     "capacity": "Magazine",
-    "vsBase": "{diff} vs default",
+    "vsBase": "default {diff}",
     "summary": "{n} parts · available now {now} · needs a requirement {locked} · other ways {other}",
     "slots": "Slots",
     "requiredNote": "* Required slot. Click a row to choose a part on the right.",
-    "pickSearch": "Search parts"
+    "pickSearch": "Search parts",
+    "rpm": "{n} rpm"
   },
   "footer": {
     "refresh": "Refresh data",

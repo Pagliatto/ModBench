@@ -180,32 +180,55 @@ function signedNum(n, digits = 2) {
   return (v > 0 ? "+" : "") + v;
 }
 
-function renderStats() {
+// 게이지 눈금 끝 (게임 총 정보 화면처럼 절대 눈금: 총끼리 비교 가능). 에르고는 게임 최대 100
+const GAUGES = [
+  { key: "ergo", label: "stats.ergo", max: 100, higherIsBetter: true },
+  { key: "recoilV", label: "stats.recoilV", max: 700, higherIsBetter: false },
+  { key: "recoilH", label: "stats.recoilH", max: 700, higherIsBetter: false },
+];
+
+// 수치 그리기. preview 가 있으면(부품 고르기에서 마우스를 올린 부품) 지금 → 바뀔 값을 줄무늬로 보여 줌
+function renderStats(preview) {
   const now = computeStats(builder.build), base = builder.base;
-  // better: 숫자가 커질 때 좋은지(에르고·탄창) 나쁜지(반동·무게). null = 비교 안 함
-  const tiles = [
-    ["stats.ergo", "ergo", true, ""],
-    ["stats.recoilV", "recoilV", false, ""],
-    ["stats.recoilH", "recoilH", false, ""],
-    ["build.weight", "weight", false, "kg"],
-    ["build.fireRate", "fireRate", null, ""],
-    ["build.capacity", "capacity", true, ""],
-  ];
-  $("bStats").replaceChildren(...tiles.map(([label, key, higherIsBetter, unit]) => {
-    const tile = el("div", "b-stat");
-    const value = now[key];
-    tile.append(el("span", "b-stat-label", t(label)), el("b", "", value == null ? "—" : value + unit));
-    const diff = value != null && base[key] != null ? Math.round((value - base[key]) * 1000) / 1000 : 0;
-    const note = el("span", "b-stat-diff");
-    if (!diff || higherIsBetter == null) {
-      note.textContent = t("stats.sameAsBase");
+  const target = preview || now;
+  $("bStats").replaceChildren(...GAUGES.map((g) => {
+    const row = el("div", "g-row");
+    const cur = now[g.key], next = target[g.key];
+    const pct = (v) => Math.max(0, Math.min(100, (v / g.max) * 100));
+    const bar = el("div", "g-bar");
+    const fill = el("div", "g-fill");
+    fill.style.width = pct(Math.min(cur, next)) + "%";
+    bar.append(fill);
+    const value = el("span", "g-value");
+    if (preview && next !== cur) {
+      // 줄무늬 = 바뀌는 만큼. 좋아지면 초록, 나빠지면 빨강
+      const good = (next > cur) === g.higherIsBetter;
+      const delta = el("div", "g-delta " + (good ? "good" : "bad"));
+      delta.style.left = pct(Math.min(cur, next)) + "%";
+      delta.style.width = Math.abs(pct(next) - pct(cur)) + "%";
+      bar.append(delta);
+      value.append(cur + " → ", el("b", good ? "up" : "down", `${next} (${signedNum(next - cur)})`));
     } else {
-      note.textContent = t("build.vsBase", { diff: signedNum(diff) });
-      note.classList.add((diff > 0) === higherIsBetter ? "up" : "down");
+      value.append(el("b", "", String(cur)));
+      const diff = Math.round((cur - base[g.key]) * 100) / 100;
+      if (diff) value.append(el("span", "g-base " + ((diff > 0) === g.higherIsBetter ? "up" : "down"), t("build.vsBase", { diff: signedNum(diff) })));
     }
-    tile.append(note);
-    return tile;
+    row.append(el("span", "g-label", t(g.label)), bar, value);
+    return row;
   }));
+  // 크게 안 바뀌는 수치는 따로 한 줄 (무게는 바뀌는 만큼 표시)
+  const info = el("div", "g-info");
+  const w = el("span", "g-chip");
+  w.append(t("build.weight") + " ", el("b", "", target.weight + "kg"));
+  const wd = Math.round((target.weight - (preview ? now.weight : base.weight)) * 1000) / 1000;
+  if (wd) w.append(el("span", (wd < 0 ? "up" : "down") + " g-base", signedNum(wd, 3)));
+  const fr = el("span", "g-chip");
+  fr.append(t("build.fireRate") + " ", el("b", "", target.fireRate == null ? "—" : t("build.rpm", { n: target.fireRate })));
+  const cap = el("span", "g-chip");
+  cap.append(t("build.capacity") + " ", el("b", "", target.capacity == null ? "—" : String(target.capacity)));
+  info.append(w, fr, cap);
+  $("bInfo").replaceChildren(info);
+  if (preview) return;
   // 끼운 부품을 구하는 법 요약
   const parts = installed(builder.build).map((x) => x.part);
   const now_ = parts.filter((p) => NOW_STATES.includes(p.buy)).length;
@@ -356,6 +379,9 @@ function optionRow(row, o, now, current) {
   if (conflict) info.append(el("span", "b-opt-conflict", t("parts.conflict", { name: conflict.name })));
   div.append(partIcon(part, "b-icon big"), info, firstBadge(part));
   div.onclick = () => { if (!conflict) choose(row.path, part.id); };
+  // 마우스를 올리면 위 게이지에 바뀔 만큼 미리 보기
+  div.onmouseenter = () => renderStats(after);
+  div.onmouseleave = () => renderStats();
   return div;
 }
 
