@@ -31,7 +31,9 @@
     "pickTitle": "{slot} 고르기 ({n})",
     "remove": "빼기",
     "detail": "에르고 {ergo} · 반동 {recoil} · {weight}",
-    "conflict": "같이 못 씀: {name}"
+    "conflict": "같이 못 씀: {name}",
+    "pvErgo": "에르고",
+    "pvRecoilV": "수직 반동"
   },
   "buy": {
     "flea": "플리마켓",
