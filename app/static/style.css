@@ -36,13 +36,13 @@ input:focus, select:focus { outline: none; border-color: var(--mint); }
 input[type=checkbox] { accent-color: var(--mint); width: 15px; height: 15px; }
 
 /* 위쪽 줄·조립 화면 윗줄의 버튼·입력 칸은 모두 같은 크기 (사용자 2026-12-01: 매번 다르게 나옴)
-   높이 34px · 글자 13px · 좌우 여백 12px · 글자는 위아래·좌우 가운데. 상태 색(초록·빨강·민트)만 다르게 */
-.bar-ctl { box-sizing: border-box; height: 34px; font-size: 13px; line-height: 1; padding: 0 12px !important; border-width: 1px;
-           border-style: solid; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center;
+   높이 34px · 글자 13px · 좌우 여백 12px. 상태 색(초록·빨강·민트)만 다르게
+   글자 세로 위치: 버튼·칩·검색 칸 모두 '줄 높이 = 안쪽 높이(32px)' 한 가지 방식으로 → 한 줄의 글자 기준선이 똑같음
+   (flex 가운데 맞춤 + 여백 보정은 입력 칸과 방식이 달라 글자가 1~2px 어긋났음) */
+.bar-ctl { box-sizing: border-box; height: 34px; font-size: 13px; line-height: 32px; padding: 0 12px !important; border-width: 1px;
+           border-style: solid; border-radius: 6px; display: inline-block; vertical-align: middle; text-align: center;
            white-space: nowrap; flex: none; }
-/* 맑은 고딕은 글자가 줄 상자보다 위에 그려져 약 2px 떠 보임 → 위 여백 4px 로 글자를 눈으로 가운데에 맞춤 (재서 확인) */
-button.bar-ctl, span.bar-ctl, a.bar-ctl, div.bar-ctl { padding-top: 4px !important; }
-input.bar-ctl { display: block; flex: 1; }
+input.bar-ctl { display: block; flex: 1; text-align: left; }
 
 /* 위쪽 줄 */
 .topbar { display: flex; gap: 12px; align-items: center; padding: 8px 16px; background: var(--bar);
