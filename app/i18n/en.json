@@ -42,8 +42,6 @@
     "barter": "{trader} LL{level} barter",
     "needBarter": "{trader} barter from LL{level}",
     "cannotHint": "No source found in tarkov.dev data or the wiki.",
-    "gets": "You get: {item}",
-    "cost": "You give: {items}",
     "noSale": "Not sold by traders or on the Flea Market",
     "barterUnknown": "Barter data isn't downloaded yet. Press Refresh data when you're online.",
     "craft": "Craft: {station} Lv {level}",
@@ -51,7 +49,12 @@
     "questTrader": "{trader} quest",
     "raid": "In raid: {where}",
     "wikiSource": "Source: official wiki",
-    "more": "+{n}"
+    "more": "+{n}",
+    "groupNow": "Available now",
+    "groupLocked": "Needs a requirement",
+    "groupOther": "Other ways",
+    "getsLabel": "You get",
+    "costLabel": "You give"
   },
   "slot": {
     "pistol_grip": "Pistol grip",
