@@ -464,7 +464,7 @@ function showQuests(q) {
   chip.hidden = false;
   const key = { ok: "quests.done", reading: "quests.reading", idle: "quests.reading", noFolder: "quests.noFolder", error: "quests.error" }[q.state] || "quests.error";
   chip.textContent = t(key, { n: q.done });
-  chip.className = "quest-chip " + (q.state === "ok" ? "ok" : q.state === "noFolder" || q.state === "error" ? "warn" : "");
+  chip.className = "quest-chip bar-ctl " + (q.state === "ok" ? "ok" : q.state === "noFolder" || q.state === "error" ? "warn" : "");
   chip.title = t("quests.hint");
   if (state.data) state.data.data.quests = q;
 }
