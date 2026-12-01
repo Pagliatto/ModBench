@@ -40,6 +40,8 @@ input[type=checkbox] { accent-color: var(--mint); width: 15px; height: 15px; }
 .bar-ctl { box-sizing: border-box; height: 34px; font-size: 13px; line-height: 1; padding: 0 12px !important; border-width: 1px;
            border-style: solid; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center;
            white-space: nowrap; flex: none; }
+/* 맑은 고딕은 글자가 줄 상자보다 위에 그려져 약 2px 떠 보임 → 위 여백 4px 로 글자를 눈으로 가운데에 맞춤 (재서 확인) */
+button.bar-ctl, span.bar-ctl, a.bar-ctl, div.bar-ctl { padding-top: 4px !important; }
 input.bar-ctl { display: block; flex: 1; }
 
 /* 위쪽 줄 */
