@@ -3,7 +3,6 @@
 // 화면 글자는 모두 t("…") 사전으로. state·api·el 은 home.js 것을 씀
 
 const REPO_URL = "https://github.com/Pagliatto/ModBench";
-const REPORT_URL = REPO_URL + "/issues/new";
 const RELEASES_URL = REPO_URL + "/releases";
 const REOPEN_KEY = "modbench.settingsTab"; // 언어를 바꿔 화면을 다시 불러온 뒤 설정 창을 그 탭으로 다시 염
 
@@ -13,6 +12,7 @@ let aboutInfo = null; // /api/about (버전·언어·신고용 정보), 창을 �
 function openSettings(tab) {
   if (tab) settingsTab = tab;
   hideRoutePop();
+  toggleAlerts(false); // 알림함이 펼쳐져 있으면 닫음
   renderSettings();
   const dialog = $("settings");
   if (!dialog.open) dialog.showModal();
@@ -101,6 +101,15 @@ function levelRow(label, control, cls) {
   const line = el("label", "lv-row" + (cls ? " " + cls : ""));
   line.append(el("span", "", label), control);
   return line;
+}
+
+// 저장 실패 안내를 열린 설정 창 위쪽에 (창이 아래 데이터 줄을 가리므로). 탭을 다시 그리면 사라짐
+function showSettingsError(message) {
+  if (!$("settings").open) return;
+  const page = document.querySelector(".set-page:not([hidden])");
+  if (!page) return;
+  page.querySelector(".set-error")?.remove();
+  page.prepend(el("p", "set-result bad set-error", message));
 }
 
 // 홈 데이터가 막 준비됐을 때: 설정 창이 '불러오는 중'으로 열려 있었으면 내용을 그림
@@ -214,42 +223,20 @@ function renderAboutTab() {
   if (aboutInfo.version.includes("-dev")) line.append(el("span", "dev", t("settings.devBuild")));
   version.append(line, linkButton(RELEASES_URL, t("settings.releases")));
 
+  // 문제 신고: 알림함과 같은 버튼 (신고 내용·링크는 alerts.js)
   const report = setSection(t("settings.reportTitle"), t("settings.reportHelp"));
-  const warn = el("p", "set-warn", t("settings.noLogFiles"));
+  const warn = el("p", "set-warn", t("alerts.noLogFiles"));
   const msg = el("p", "set-result", "");
-  const copy = el("button", "btn", t("settings.copy"));
+  const copy = el("button", "btn", t("alerts.copy"));
   copy.type = "button";
-  copy.onclick = async () => {
-    try {
-      await navigator.clipboard.writeText(reportText());
-      msg.textContent = t("settings.copied");
-      msg.className = "set-result ok";
-    } catch (error) {
-      msg.textContent = t("settings.copyFailed");
-      msg.className = "set-result bad";
-    }
-  };
+  copy.onclick = () => copyReport(msg, "set-result ok", "set-result bad");
+  const file = el("button", "btn", t("alerts.openFile"));
+  file.type = "button";
+  file.onclick = () => openReportFolder(msg, "set-result bad");
   const actions = el("div", "set-actions");
-  actions.append(copy, linkButton(REPORT_URL, t("settings.reportOpen")));
+  actions.append(linkButton(REPORT_DISCORD, t("alerts.discord"), "btn primary"), linkButton(REPORT_GITHUB, t("alerts.github")), copy, file);
   report.append(warn, actions, msg);
   page.replaceChildren(version, report);
-}
-
-// 바깥 링크: 프로그램 창에서는 target=_blank 링크가 기본 브라우저로 열림 (pywebview)
-function linkButton(url, label) {
-  const link = el("a", "btn", label);
-  link.href = url;
-  link.target = "_blank";
-  link.rel = "noopener";
-  return link;
-}
-
-// 신고 내용: 버전·Windows·언어·데이터 확인 시각·로그 상태만 (경로·이름 같은 개인 정보 없음)
-function reportText() {
-  const when = aboutInfo.dataChecked ? new Date(aboutInfo.dataChecked * 1000).toISOString().slice(0, 16).replace("T", " ") + " UTC" : "-";
-  return t("settings.reportTemplate", {
-    version: aboutInfo.version, windows: aboutInfo.windows, lang: window.LANG, data: when, quests: aboutInfo.quests,
-  });
 }
 
 // ---------- 시작 ----------

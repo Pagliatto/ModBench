@@ -96,16 +96,22 @@ function clearBuild() {
 }
 
 // 자리 나무를 위에서부터 펼친 줄 목록
+// 부품 자리 목록 (나무 순서). 나무 선을 그리려고 줄마다 함께 둠 (renderTree treeGuides):
+//   last = 같은 부모 아래 마지막 자리인지 (└ / ├), cont = 조상 칸마다 아래로 형제가 더 있는지 (│ 이어 그림),
+//   kids = 이 자리에 낀 부품 아래 자리가 있는지 (아래로 선을 내림)
 function treeRows(build) {
   const out = [];
-  const walk = (itemId, path, depth) => {
-    for (const slot of slotsOf(itemId)) {
+  const walk = (itemId, path, depth, cont) => {
+    const slots = slotsOf(itemId);
+    slots.forEach((slot, i) => {
       const p = path + "/" + slot.id;
-      out.push({ path: p, slot, depth, partId: build[p] });
-      if (build[p]) walk(build[p], p, depth + 1);
-    }
+      const last = i === slots.length - 1;
+      const kids = Boolean(build[p]) && slotsOf(build[p]).length > 0;
+      out.push({ path: p, slot, depth, partId: build[p], last, cont, kids });
+      if (build[p]) walk(build[p], p, depth + 1, depth >= 1 ? [...cont, !last] : []);
+    });
   };
-  walk(builder.data.gun.id, builder.data.gun.id, 0);
+  walk(builder.data.gun.id, builder.data.gun.id, 0, []);
   return out;
 }
 
@@ -296,13 +302,53 @@ function firstBadge(item) {
   return box;
 }
 
+const TREE_PAD = 8;   // 줄 왼쪽 여백
+const TREE_STEP = 26; // 한 단계 들여쓰기 (나무 선 한 칸)
+const TREE_X = 6;     // 칸 안에서 세로선 위치
+
+// 나무 선 (사용자 2026-12-01: 빈칸 대신 선, 둥근 꺾임 + 작은 점 + 점 뒤 띄움):
+//   조상 칸 │ (아래로 형제가 더 있을 때) / 내 칸: 위에서 내려와 둥글게 꺾이는 선 + 점 (민트 = 부품 있음, 회색 = 빔)
+//   ├ 자리(뒤에 형제가 더 있음)는 세로선이 아래로 계속 이어짐. 아래 자리가 있는 부품은 글자 밑에서 선을 내림
+// 칸 c 의 세로선 위치 = TREE_PAD + c × TREE_STEP + TREE_X. 줄 위·아래 끝까지 그려 다음 줄과 이어짐
+function treeGuides(r) {
+  const box = el("span", "b-guides");
+  box.setAttribute("aria-hidden", "true");
+  const x = (c) => TREE_PAD + c * TREE_STEP + TREE_X + "px";
+  r.cont.forEach((more, c) => {
+    if (!more) return;
+    const line = el("span", "g-v");
+    line.style.left = x(c);
+    box.append(line);
+  });
+  if (r.depth >= 1) {
+    const c = r.depth - 1;
+    if (!r.last) {
+      const v = el("span", "g-v");
+      v.style.left = x(c);
+      box.append(v);
+    }
+    const bend = el("span", "g-bend");
+    bend.style.left = x(c);
+    const dot = el("span", "g-dot" + (r.partId ? " on" : ""));
+    dot.style.left = x(c);
+    box.append(bend, dot);
+  }
+  if (r.kids) {
+    const down = el("span", "g-v down");
+    down.style.left = x(r.depth);
+    box.append(down);
+  }
+  return box;
+}
+
 function renderTree() {
   hideRoutePop();
   const rows = treeRows(builder.build);
   $("bTree").replaceChildren(el("h3", "b-h", t("build.slots")), ...rows.map((r) => {
     const row = el("div", "b-row" + (r.path === builder.selPath ? " sel" : "") + (r.partId ? "" : " empty")
       + (!r.partId && r.slot.required ? " missing" : ""));
-    row.style.paddingLeft = 8 + r.depth * 18 + "px";
+    row.style.paddingLeft = TREE_PAD + r.depth * TREE_STEP + "px";
+    row.append(treeGuides(r));
     row.tabIndex = 0;
     row.setAttribute("role", "button");
     const part = r.partId && builder.data.parts[r.partId];

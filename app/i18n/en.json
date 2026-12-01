@@ -4,7 +4,8 @@
   },
   "common": {
     "loading": "Loading…",
-    "unknownError": "Unknown error"
+    "unknownError": "Unknown error",
+    "errorCode": "An unexpected error occurred ({code}). You can report it from the alerts."
   },
   "top": {
     "playerLevel": "Player level",
@@ -135,13 +136,8 @@
     "devBuild": "In development (no release yet)",
     "releases": "Releases (GitHub)",
     "reportTitle": "Report a problem · Suggest a feature",
-    "reportHelp": "Please leave bugs and ideas on GitHub Issues. Click [Copy info] and paste it into your report to include the version and other details.",
-    "noLogFiles": "⚠ Do not upload game log files. They contain your login information.",
-    "copy": "Copy info",
-    "copied": "Copied. Paste it into your report.",
-    "copyFailed": "Couldn't copy.",
-    "reportOpen": "Open a report on GitHub",
-    "reportTemplate": "[ModBench 버그 신고 / Bug report]\n버전 / Version: v{version}\nWindows: {windows}\n화면 언어 / Language: {lang}\n데이터 확인 / Data checked: {data}\n퀘스트 로그 / Quest log: {quests}\n무엇을 하다가 / What were you doing:\n어떻게 됐나요 / What happened:\n원래는 / Expected:\n다시 해도 생기나요 / Happens again:\n※ 게임 로그 파일은 올리지 마세요 / Do not upload game log files"
+    "reportHelp": "Please leave bugs and ideas on Discord (ModBench channel) or GitHub Issues. Click [Copy info] and paste it to include the version, error codes and recent log.",
+    "writeFailed": "Couldn't save the settings. It may be folder permissions or a read-only file. Your last change was not saved."
   },
   "quests": {
     "done": "{n} quests done (log)",
@@ -157,5 +153,52 @@
     "saved": "Saved. Reading the logs again.",
     "badFolder": "No game logs (Logs folder) found in that folder.",
     "title": "Finished quests (game log)"
+  },
+  "alerts": {
+    "title": "Alerts",
+    "countLabel": "{count} alerts",
+    "empty": "Everything is working fine",
+    "reportHelp": "When reporting, click [Copy info] to include the codes above",
+    "discord": "Ask on Discord",
+    "github": "Report on GitHub",
+    "copy": "Copy info",
+    "copied": "Copied. Paste it into your report.",
+    "copyFailed": "Couldn't copy.",
+    "openFile": "Open log file location",
+    "openFailed": "Couldn't open the folder.",
+    "ack": "Got it",
+    "errorType": "Type: {type}",
+    "noCodes": "없음 / none",
+    "noLogFiles": "⚠ Do not upload game log files (they contain login info). report.txt is safe to upload.",
+    "reportTemplate": "[ModBench 버그 신고 / Bug report]\n버전 / Version: v{version}\nWindows: {windows}\n화면 언어 / Language: {lang}\n데이터 확인 / Data checked: {data}\n퀘스트 로그 / Quest log: {quests}\n알림 코드 / Alert codes: {codes}\n무엇을 하다가 / What were you doing:\n어떻게 됐나요 / What happened:\n원래는 / Expected:\n다시 해도 생기나요 / Happens again:\n※ 게임 로그 파일은 올리지 마세요 / Do not upload game log files\n\n--- report.txt (최근 기록 / recent) ---\n{recent}",
+    "codes": {
+      "DATA-01": {
+        "title": "Couldn't download new game data",
+        "body": "Using the saved data. It will download again automatically when you're back online."
+      },
+      "LOG-01": {
+        "title": "Can't read the game logs",
+        "body": "A game update may have changed the log format. Finished quests may not be applied."
+      },
+      "SAVE-01": {
+        "title": "Couldn't read the settings file",
+        "body": "Another program (antivirus etc.) may be locking it. Saving is paused to protect your settings."
+      },
+      "SAVE-02": {
+        "title": "Can't save the settings",
+        "body": "It may be folder permissions or a read-only file. Your last change was not saved."
+      },
+      "ERR": {
+        "title": "Unexpected error",
+        "body": "Something went wrong that the program couldn't handle. Reporting it with [Copy info] or report.txt helps us fix it. Click [Got it] once reported or if it's fine."
+      }
+    }
+  },
+  "report": {
+    "start": "Program started (v{version})",
+    "stop": "Program closed",
+    "unclean": "The last run didn't close normally (forced close, freeze or PC shutdown)",
+    "alert_on": "Alert on: {code}",
+    "alert_off": "Alert off: {code}"
   }
 }

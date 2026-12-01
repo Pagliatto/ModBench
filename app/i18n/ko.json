@@ -4,7 +4,8 @@
   },
   "common": {
     "loading": "불러오는 중…",
-    "unknownError": "알 수 없는 오류"
+    "unknownError": "알 수 없는 오류",
+    "errorCode": "예상 못 한 오류가 생겼어요 ({code}). 알림함에서 신고할 수 있어요."
   },
   "top": {
     "playerLevel": "캐릭터 레벨",
@@ -135,13 +136,8 @@
     "devBuild": "개발 중 (아직 배포 없음)",
     "releases": "배포 페이지 (깃허브)",
     "reportTitle": "문제 신고·기능 제안",
-    "reportHelp": "버그나 바라는 점은 깃허브 Issues 에 남겨 주세요. [내용 복사]를 누르고 신고 글에 붙여 넣으면 버전 같은 정보가 같이 들어가요.",
-    "noLogFiles": "⚠ 게임 로그 파일은 올리지 마세요. 로그 안에 로그인 정보가 들어 있어요.",
-    "copy": "내용 복사",
-    "copied": "복사했어요. 신고 글에 붙여 넣어 주세요.",
-    "copyFailed": "복사하지 못했어요.",
-    "reportOpen": "깃허브에 신고 열기",
-    "reportTemplate": "[ModBench 버그 신고 / Bug report]\n버전 / Version: v{version}\nWindows: {windows}\n화면 언어 / Language: {lang}\n데이터 확인 / Data checked: {data}\n퀘스트 로그 / Quest log: {quests}\n무엇을 하다가 / What were you doing:\n어떻게 됐나요 / What happened:\n원래는 / Expected:\n다시 해도 생기나요 / Happens again:\n※ 게임 로그 파일은 올리지 마세요 / Do not upload game log files"
+    "reportHelp": "버그나 바라는 점은 디스코드(ModBench 채널)나 깃허브 Issues 에 남겨 주세요. [내용 복사]를 누르고 붙여 넣으면 버전·오류 코드·최근 기록이 같이 들어가요.",
+    "writeFailed": "설정을 저장하지 못했어요. 폴더 권한이나 읽기 전용 파일 때문일 수 있어요. 방금 바꾼 내용은 저장되지 않았어요."
   },
   "quests": {
     "done": "퀘스트 {n}개 완료 (로그)",
@@ -157,5 +153,52 @@
     "saved": "저장했어요. 로그를 다시 읽어요.",
     "badFolder": "그 폴더에서 게임 로그(Logs 폴더)를 찾지 못했어요.",
     "title": "끝낸 퀘스트 (게임 로그)"
+  },
+  "alerts": {
+    "title": "알림",
+    "countLabel": "알림 {count}개",
+    "empty": "문제 없이 잘 동작하고 있어요",
+    "reportHelp": "신고할 때 [내용 복사]를 누르면 위 코드가 자동으로 들어가요",
+    "discord": "디스코드에서 질문·신고",
+    "github": "깃허브로 알리기",
+    "copy": "내용 복사",
+    "copied": "복사했어요. 신고 글에 붙여 넣어 주세요.",
+    "copyFailed": "복사하지 못했어요.",
+    "openFile": "기록 파일 위치 열기",
+    "openFailed": "폴더를 열지 못했어요.",
+    "ack": "확인했어요",
+    "errorType": "종류: {type}",
+    "noCodes": "없음 / none",
+    "noLogFiles": "⚠ 게임 로그 파일은 올리지 마세요 (로그인 정보가 있어요). report.txt 는 올려도 돼요.",
+    "reportTemplate": "[ModBench 버그 신고 / Bug report]\n버전 / Version: v{version}\nWindows: {windows}\n화면 언어 / Language: {lang}\n데이터 확인 / Data checked: {data}\n퀘스트 로그 / Quest log: {quests}\n알림 코드 / Alert codes: {codes}\n무엇을 하다가 / What were you doing:\n어떻게 됐나요 / What happened:\n원래는 / Expected:\n다시 해도 생기나요 / Happens again:\n※ 게임 로그 파일은 올리지 마세요 / Do not upload game log files\n\n--- report.txt (최근 기록 / recent) ---\n{recent}",
+    "codes": {
+      "DATA-01": {
+        "title": "게임 데이터를 새로 받지 못했어요",
+        "body": "저장해 둔 데이터로 동작 중이에요. 인터넷이 다시 연결되면 자동으로 다시 받아요."
+      },
+      "LOG-01": {
+        "title": "게임 로그를 읽지 못하고 있어요",
+        "body": "게임 업데이트로 로그 형식이 바뀌었을 수 있어요. 끝낸 퀘스트가 반영되지 않을 수 있어요."
+      },
+      "SAVE-01": {
+        "title": "설정 파일을 읽지 못했어요",
+        "body": "다른 프로그램(백신 등)이 잠그고 있을 수 있어요. 기존 설정을 지키려고 저장을 멈췄어요."
+      },
+      "SAVE-02": {
+        "title": "설정을 저장할 수 없어요",
+        "body": "폴더 권한이나 읽기 전용 파일 때문일 수 있어요. 방금 바꾼 내용은 저장되지 않았어요."
+      },
+      "ERR": {
+        "title": "예상 못 한 오류",
+        "body": "프로그램이 처리하지 못한 오류가 생겼어요. [내용 복사]나 report.txt 로 신고해 주면 고칠 수 있어요. 신고했거나 괜찮으면 [확인했어요]를 눌러 주세요."
+      }
+    }
+  },
+  "report": {
+    "start": "프로그램 시작 (v{version})",
+    "stop": "프로그램 종료",
+    "unclean": "지난 실행이 정상 종료되지 않았어요 (강제 종료·멈춤·PC 꺼짐)",
+    "alert_on": "알림 켜짐: {code}",
+    "alert_off": "알림 꺼짐: {code}"
   }
 }
