@@ -13,6 +13,7 @@ belong to Battlestate Games Limited.
 | 대상 | 라이선스 |
 |---|---|
 | 소스 코드 (`app/`, `tools/`, 배치 파일) | **MIT** — `LICENSE` 참고 |
+| 게임 로그 읽기 (`app/quest_log.py`, `app/log_tail.py`) | **MIT** — RaidBriefer(같은 작성자)에서 가져옴 |
 | 위키 보정 (`data/corrections.json`) | **CC BY-NC-SA 3.0** — 공식 위키에서 확인한 사실(인레이드에서 구하는 곳 등), 항목마다 출처 링크와 확인 날짜 |
 | 로고·아이콘 (`docs/logo/`, `app/static/icons/`) | MIT (이 프로젝트에서 만든 것) |
 
@@ -34,5 +35,5 @@ belong to Battlestate Games Limited.
 | pywebview | 프로그램 창 | BSD-3-Clause |
 
 ## 게임과의 관계 (안전)
-- ModBench 는 tarkov.dev 공개 데이터만 씁니다. 게임은 전혀 건드리지 않습니다.
+- ModBench 는 tarkov.dev 공개 데이터와, 끝낸 퀘스트를 알기 위해 게임이 남기는 **로그 파일을 읽기만** 합니다 (RaidBriefer 와 같은 방식).
 - 게임 **메모리 읽기, 게임 파일 수정·꺼내기, 모드, 화면 위에 그리기(오버레이)는 하지 않습니다.**

@@ -120,5 +120,19 @@
   },
   "settings": {
     "readFailed": "Couldn't read the settings file. Another program (antivirus etc.) may be holding it. Try again shortly. Your settings are unchanged."
+  },
+  "quests": {
+    "done": "{n} quests done (log)",
+    "reading": "Reading logs…",
+    "noFolder": "Game folder not found",
+    "error": "Couldn't read logs",
+    "hint": "Finished quests are read from the game logs (PvE, since your last reset). Click to change the game folder.",
+    "folderTitle": "Game folder (finished quests)",
+    "folderPlaceholder": "e.g. C:\\Battlestate Games\\Escape from Tarkov",
+    "folderNote": "Leave empty to look in the usual places. Logs are only read, never changed.",
+    "save": "Save",
+    "auto": "Find automatically",
+    "saved": "Saved. Reading the logs again.",
+    "badFolder": "No game logs (Logs folder) found in that folder."
   }
 }

@@ -31,6 +31,8 @@ async function loadHome() {
   try {
     state.data = await api("/api/home");
     state.revision = state.data.data.revision;
+    state.questRev = state.data.data.quests.rev;
+    showQuests(state.data.data.quests);
     showData(state.data.data);
     renderAll();
   } catch (error) {
@@ -423,7 +425,7 @@ function renderLevelsPanel() {
     select.onchange = () => saveLevels({ traders: { [trader.id]: Number(select.value) } });
     rows.push(row(trader.name, select));
   }
-  panel.replaceChildren(el("b", "", t("levels.title")), ...rows, el("p", "note", t("levels.note")));
+  panel.replaceChildren(el("b", "", t("levels.title")), ...rows, el("p", "note", t("levels.note")), gameDirSection());
 }
 
 function row(label, control) {
@@ -451,6 +453,53 @@ function toggleLevels(open) {
   if (show && state.data) renderLevelsPanel();
   panel.hidden = !show || !state.data;
   $("levelsBtn").setAttribute("aria-expanded", String(!panel.hidden));
+}
+
+// ---------- 끝낸 퀘스트 (게임 로그) ----------
+
+// 위쪽 줄: "퀘스트 N개 완료 (로그)" / 읽는 중 / 게임 폴더를 못 찾음. 누르면 레벨 창(게임 폴더 칸)
+function showQuests(q) {
+  const chip = $("questChip");
+  if (!q) { chip.hidden = true; return; }
+  chip.hidden = false;
+  const key = { ok: "quests.done", reading: "quests.reading", idle: "quests.reading", noFolder: "quests.noFolder", error: "quests.error" }[q.state] || "quests.error";
+  chip.textContent = t(key, { n: q.done });
+  chip.className = "quest-chip " + (q.state === "ok" ? "ok" : q.state === "noFolder" || q.state === "error" ? "warn" : "");
+  chip.title = t("quests.hint");
+  if (state.data) state.data.data.quests = q;
+}
+
+function gameDirSection() {
+  const box = el("div", "gd");
+  box.append(el("b", "", t("quests.folderTitle")));
+  const input = el("input");
+  input.type = "text";
+  input.value = state.data.gameDir || "";
+  input.placeholder = t("quests.folderPlaceholder");
+  const msg = el("p", "note", t("quests.folderNote"));
+  const save = el("button", "btn", t("quests.save"));
+  save.type = "button";
+  const auto = el("button", "btn", t("quests.auto"));
+  auto.type = "button";
+  const send = async (path) => {
+    try {
+      const res = await api("/api/game-dir", { path });
+      state.data.gameDir = res.gameDir;
+      input.value = res.gameDir;
+      showQuests(res.quests);
+      msg.textContent = t("quests.saved");
+      msg.className = "note";
+    } catch (error) {
+      msg.textContent = error.message;
+      msg.className = "note error";
+    }
+  };
+  save.onclick = () => send(input.value);
+  auto.onclick = () => send("");
+  const buttons = el("div", "gd-buttons");
+  buttons.append(auto, save);
+  box.append(input, buttons, msg);
+  return box;
 }
 
 // ---------- 총 열기 (조립 화면: builder.js) ----------
@@ -485,8 +534,14 @@ async function pollData() {
   try {
     const data = await api("/api/data");
     showData(data);
-    // 받기가 끝났고 (목록이 아직 없거나 데이터 번호가 바뀌었으면) 목록 다시 받기
-    if (!data.updating && (!state.data || data.revision !== state.revision)) await loadHome();
+    showQuests(data.quests);
+    // 받기가 끝났고 (목록이 아직 없거나 데이터 번호가 바뀌었으면) 목록 다시 받기.
+    // 끝낸 퀘스트(로그)가 바뀌어도 '구하는 법'이 바뀌므로 다시 받음 (조립 화면이면 그 총도)
+    const questChanged = state.data && data.quests && data.quests.rev !== state.questRev;
+    if (!data.updating && (!state.data || data.revision !== state.revision || questChanged)) {
+      await loadHome();
+      if (questChanged && !$("build").hidden) await builderRefresh();
+    }
   } catch (error) {
     // 서버가 잠깐 대답 못 해도 다음에 다시
   }
@@ -519,6 +574,7 @@ $("search").oninput = (e) => {
 $("sort").onchange = (e) => { state.sort = e.target.value; if (state.data) renderGrid(); };
 $("onlyBuyable").onchange = (e) => { state.onlyBuyable = e.target.checked; if (state.data) renderGrid(); };
 $("levelsBtn").onclick = () => toggleLevels();
+$("questChip").onclick = (e) => { e.stopPropagation(); toggleLevels(true); };
 document.addEventListener("click", (e) => {
   if (!e.target.closest(".levels")) toggleLevels(false);
   if (routePopSticky && !e.target.closest(".route-pop")) hideRoutePop(); // 눌러서 연 팝업은 바깥을 누르면 닫힘

@@ -19,7 +19,7 @@
 
 ## Data and safety
 
-- Uses only public data from [tarkov.dev](https://tarkov.dev).
+- Uses public data from [tarkov.dev](https://tarkov.dev), and **only reads** the game's log files to know which quests you finished (PvE).
 - Does **not** read game memory, change or extract game files, use mods, or draw overlays.
 
 Sources and licenses: [NOTICE.md](NOTICE.md) · License: [MIT](LICENSE)

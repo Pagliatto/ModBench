@@ -120,5 +120,19 @@
   },
   "settings": {
     "readFailed": "설정 파일을 읽지 못했어요. 다른 프로그램(백신 등)이 잠깐 잡고 있을 수 있어요. 잠시 후 다시 시도해 주세요. 기존 설정은 그대로 있어요."
+  },
+  "quests": {
+    "done": "퀘스트 {n}개 완료 (로그)",
+    "reading": "로그 읽는 중…",
+    "noFolder": "게임 폴더를 못 찾았어요",
+    "error": "로그를 읽지 못했어요",
+    "hint": "게임 로그에서 끝낸 퀘스트를 읽어요 (PvE, 마지막 초기화 이후). 누르면 게임 폴더를 바꿀 수 있어요.",
+    "folderTitle": "게임 폴더 (끝낸 퀘스트 읽기)",
+    "folderPlaceholder": "예: C:\\Battlestate Games\\Escape from Tarkov",
+    "folderNote": "비워 두면 흔한 위치를 자동으로 찾아요. 로그는 읽기만 해요.",
+    "save": "저장",
+    "auto": "자동 찾기",
+    "saved": "저장했어요. 로그를 다시 읽어요.",
+    "badFolder": "그 폴더에서 게임 로그(Logs 폴더)를 찾지 못했어요."
   }
 }

@@ -66,8 +66,9 @@ def api_state():
 
 @app.route("/api/data")
 def api_data():
-    """tarkov.dev 데이터 상태 (화면 아래 줄: 언제 받았나·받는 중·실패 안내)"""
-    return jsonify(tarkov_api.status(_page_lang()))
+    """tarkov.dev 데이터 상태 (화면 아래 줄) + 끝낸 퀘스트 상태 (위쪽 줄). 화면이 몇 초마다 부름 → 로그도 가끔 다시 확인"""
+    catalog.refresh_quests()
+    return jsonify({**tarkov_api.status(_page_lang()), "quests": catalog.quest_status()})
 
 
 @app.post("/api/data/refresh")
@@ -104,10 +105,29 @@ def settings_error(error):
 
 @app.route("/api/home")
 def api_home():
-    """홈 화면 한 번에: 총 목록·종류·상인·내 설정(데이터 범위로 맞춘 값)·데이터 상태"""
+    """홈 화면 한 번에: 총 목록·종류·상인·내 설정(데이터 범위로 맞춘 값)·데이터·퀘스트 상태"""
     lang = _page_lang()
     home_data = catalog.guns(lang)
-    return jsonify({**home_data, "maxPlayerLevel": catalog.max_player_level(), "data": tarkov_api.status(lang)})
+    quests = home_data.pop("quests")  # 목록 계산에 쓴 것과 같은 순간의 퀘스트 상태
+    return jsonify({**home_data, "maxPlayerLevel": catalog.max_player_level(),
+                    "data": {**tarkov_api.status(lang), "quests": quests},
+                    "gameDir": settings.game_dir() or ""})
+
+
+@app.post("/api/game-dir")
+def api_game_dir():
+    """게임 폴더 저장 {"path": "…"} (빈 글자 = 자동 찾기로 되돌림). Logs 안에 로그 폴더가 있어야 받음"""
+    path = _json_body().get("path")
+    if not isinstance(path, str) or len(path) > 500:
+        abort(400)
+    path = path.strip().strip('"')
+    if path and not settings.check_game_dir(path):  # 0(게임 폴더 아님)·None(못 읽음) 모두 거절
+        return jsonify({"error": i18n.t("quests.badFolder", _page_lang())}), 400
+    settings.update({"gameDir": path})
+    if not path:
+        settings.forget_found_game_dir()  # 자동 찾기: 처음부터 다시 찾기
+    catalog.game_dir_changed()
+    return jsonify({"gameDir": settings.game_dir() or "", "quests": catalog.quest_status()})
 
 
 @app.route("/api/gun/<gun_id>")
@@ -176,6 +196,7 @@ def api_part_favorite():
 def serve(port: int = PORT) -> None:
     """서버 켜기 (브라우저 방식·프로그램 창 방식이 같이 씀). 끝날 때까지 돌아오지 않음"""
     tarkov_api.update_in_background()  # 화면을 막지 않고 뒤에서 데이터 확인
+    catalog.refresh_quests(force=True)  # 게임 로그도 뒤에서 읽기 시작 (첫 읽기는 10초쯤)
     app.run(host=HOST, port=port, debug=False)
 
 
