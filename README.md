@@ -2,24 +2,100 @@
   <b>English</b> · <a href="README.ko.md">한국어</a>
 </p>
 
-# ModBench
+<p align="center">
+  <img src="docs/logo/ModBench-horizontal.png" alt="ModBench" width="560">
+</p>
 
-**Try weapon mods before you buy them.** An unofficial weapon modding planner for Escape from Tarkov (Windows).
+<p align="center">
+  <b>Fit weapon parts before you buy them — and see if you can buy them now.</b><br>
+  An unofficial weapon modding planner for Escape from Tarkov (Windows) — PvE, PvP and Seasonal
+</p>
 
-> 🚧 **Under development — no release yet.** There is nothing to download for now.
+<p align="center">
+  <a href="https://github.com/Pagliatto/ModBench/releases/latest"><b>⬇ Download the latest version (Windows)</b></a>
+  &nbsp;·&nbsp; <a href="#install">How to install</a>
+  &nbsp;·&nbsp; <a href="https://discord.gg/8MYr8QABYU">💬 Discord</a>
+</p>
+
+> 🚧 **First release coming soon.** There is nothing to download yet.
 
 > ModBench is an **unofficial** fan-made tool. It is not affiliated with or endorsed by Battlestate Games (BSG).
 
-## What it will do
+<p align="center">
+  <img src="docs/screenshots/en/build.png" alt="Builder: weapon stats at the top, the slot tree on the left and the parts for the selected slot on the right" width="480">
+</p>
 
-- Pick a weapon and fit parts slot by slot (weapon photo + slot tree, no 3D)
-- See **ergonomics, vertical/horizontal recoil and weight** change right away, compared with the default build
-- See whether you can buy each part **now**: from a trader, on the Flea Market, or not yet (and what you need)
-- English / 한국어 — item names as they appear in the game
+| Home | Recommended build |
+|:---:|:---:|
+| <img src="docs/screenshots/en/home.png" width="280"> | <img src="docs/screenshots/en/recommend.png" width="280"> |
 
-## Data and safety
+## What it does
 
-- Uses public data from [tarkov.dev](https://tarkov.dev), and **only reads** the game's log files to know which quests you finished (PvE).
-- Does **not** read game memory, change or extract game files, use mods, or draw overlays.
+- **Fit parts slot by slot** and see **ergonomics, recoil and weight** change right away. The numbers match the game's built weapons.
+- **Can you buy it now?** Every part shows the trader and level, the Flea Market, a barter or a quest unlock, plus the cheapest price and your build's total.
+- **Recommended build**: set a minimum ergonomics and maximum recoil, and get the cheapest, lowest-recoil and highest-ergonomics builds you can buy.
+- **Save builds and share them** with a short code (paste it in Discord, a friend loads it).
+- **English and Korean**, item names as they appear in the game, and one-click updates.
 
-Sources and licenses: [NOTICE.md](NOTICE.md) · License: [MIT](LICENSE)
+<details>
+<summary><b>See all features</b></summary>
+
+**Builder**
+- Weapon photo, slot tree with lines, and stat bars with the change from the default build
+- Parts that can't go together are greyed out with the reason; required slots are marked
+- Hover a part to see a large photo; favourite parts stay on top
+- Lock a slot so the recommendation keeps your part
+
+**Buying**
+- Your player level and trader levels decide what you can buy now; finished quests are read from the game log (read only)
+- Cheapest price right now (trader price or the Flea Market's 24-hour average). Prices refresh every hour while the app is open
+- Other ways to get it: barters, crafts, quest rewards and in-raid sources (checked on the official wiki)
+
+**Recommended build**
+- Sliders for minimum ergonomics and maximum vertical recoil, an optional budget, and only parts you can buy now
+- Your magazine is kept as it is (that's a matter of taste)
+
+**More**
+- Game modes: PvE, PvP and Seasonal, with separate levels and Flea Market prices per mode
+- 🔔 Alerts menu: problems are shown with a code, and the report buttons fill it in for you
+
+**Good to know**
+- **Made for PvE first.** PvP and Seasonal are supported, but some things may be wrong there. Please report anything odd.
+- Made for **half** a monitor (960×1080 on FHD).
+- Prices and availability come from tarkov.dev and can lag behind the game a little.
+</details>
+
+## Is it safe?
+
+ModBench only uses:
+
+- **Public data** from [tarkov.dev](https://tarkov.dev) (weapons, parts, traders, prices), plus a few facts checked on the official wiki. Update checks only ask this repository for its latest version number
+- The game's **log files** (read only), to know which quests you finished
+
+**It never reads game memory, modifies or extracts game files, uses mods, or draws over the game (overlay).** It runs in its own window, before you go into a raid.
+
+## Install
+
+1. Open the **[latest release](https://github.com/Pagliatto/ModBench/releases/latest)** and download **`ModBench-vX.Y.Z-windows.zip`**.
+2. **Extract it** anywhere you like. Don't run it from inside the zip, or your builds won't be saved.
+3. Run **`ModBench.exe`** in the folder.
+
+> **If "Windows protected your PC" appears**, click **More info → Run anyway**. It's a free program made by an individual without a paid code-signing certificate.
+
+- **Requirements**: Windows 10/11 and an internet connection. The game isn't needed, but without it finished quests can't be read
+- **Records** (settings, builds) are saved in the `user_data` folder inside. **To uninstall**, just delete the whole folder.
+- **Run from source**: Python 3.12+, then `install.bat` → `run.bat`
+
+## Bugs and questions
+
+- 💬 **[Discord](https://discord.gg/8MYr8QABYU)**: questions, small problems &nbsp;·&nbsp; 🐞 **[GitHub Issues](../../issues)**: bug reports, feature requests
+- If something went wrong, please attach **`report.txt`**: 🔔 at the top right → **[Open log file location]**. It only holds times, versions and error codes, so it is safe to upload as is.
+- ⚠ **Don't upload game log files or `error_detail.log`.** They may contain personal information.
+
+## License and credits
+
+- Source code: **MIT** ([LICENSE](LICENSE)).
+- The bundled correction data (based on the official wiki) is **non-commercial** (CC BY-NC-SA), so ModBench may only be distributed **free and non-commercially**.
+- Full credits and licenses are in [NOTICE.md](NOTICE.md).
+
+"Escape from Tarkov", in-game names and item images are the property of Battlestate Games Limited.
