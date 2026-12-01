@@ -536,7 +536,10 @@ def gun_detail(gun_id: str, lang: str | None = None) -> dict | None:
     for c in preset.get("containsItems") or ():
         iid = c.get("item", {}).get("id") if isinstance(c.get("item"), dict) else c.get("item")
         if isinstance(iid, str) and iid != gun_id:
-            default.append(iid)
+            # 같은 부품이 여러 개면 그 수만큼 (예: MPX 레일 덮개 2개, T-5000M 3개). 하나만 넣으면 무게 등이 모자람 (2026-12-01 확인)
+            count = c.get("count", 1)
+            count = count if isinstance(count, int) and not isinstance(count, bool) and 1 <= count <= 10 else 1
+            default += [iid] * count
     gp = gun.get("properties") or {}
     stats = preset.get("properties") or {}
     return {
