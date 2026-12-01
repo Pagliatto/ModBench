@@ -35,6 +35,15 @@ input[type=search], input[type=number], select { background: var(--bg); border: 
 input:focus, select:focus { outline: none; border-color: var(--mint); }
 input[type=checkbox] { accent-color: var(--mint); width: 15px; height: 15px; }
 
+/* 위쪽 줄·조립 화면 윗줄의 버튼·입력 칸은 모두 같은 크기 (사용자 2026-12-01: 매번 다르게 나옴)
+   높이 34px · 글자 13px · 좌우 여백 12px. 상태 색(초록·빨강·민트)만 다르게
+   글자 세로 위치: 버튼·칩·검색 칸 모두 '줄 높이 = 안쪽 높이(32px)' 한 가지 방식으로 → 한 줄의 글자 기준선이 똑같음
+   (flex 가운데 맞춤 + 여백 보정은 입력 칸과 방식이 달라 글자가 1~2px 어긋났음) */
+.bar-ctl { box-sizing: border-box; height: 34px; font-size: 13px; line-height: 32px; padding: 0 12px !important; border-width: 1px;
+           border-style: solid; border-radius: 6px; display: inline-block; vertical-align: middle; text-align: center;
+           white-space: nowrap; flex: none; }
+input.bar-ctl { display: block; flex: 1; text-align: left; }
+
 /* 위쪽 줄 */
 .topbar { display: flex; gap: 12px; align-items: center; padding: 8px 16px; background: var(--bar);
           border-bottom: 1px solid var(--line-strong); }
@@ -42,10 +51,18 @@ input[type=checkbox] { accent-color: var(--mint); width: 15px; height: 15px; }
 .brand img { width: 30px; height: 30px; }
 .brand .word { font-size: 18px; font-weight: 700; letter-spacing: .2px; }
 .brand .mod { color: var(--mint); } .brand .bench { color: #ecece6; }
-.search { flex: 1; min-width: 0; padding: 6px 12px !important; }
+.search { flex: 1; min-width: 0; }
 .levels { position: relative; flex: none; }
 #levelsBtn { border-color: var(--mint); color: var(--mint); background: var(--mint-bg); }
-.panel { position: absolute; right: 0; top: calc(100% + 6px); z-index: 10; width: 300px; background: var(--tile);
+.levels { display: flex; gap: 8px; align-items: center; }
+/* 끝낸 퀘스트(로그) 상태: 초록 = 읽음, 빨강 = 폴더 못 찾음·오류, 회색 = 읽는 중 */
+.quest-chip { border-color: var(--line-strong); background: var(--btn); color: var(--muted); cursor: pointer; }
+.quest-chip.ok { border-color: #3f9f6c; color: #a3f2bf; background: rgba(63, 191, 127, .12); }
+.quest-chip.warn { border-color: #c25555; color: #ffb4b4; background: rgba(240, 123, 123, .12); }
+.panel .gd { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line-strong); display: flex; flex-direction: column; gap: 6px; }
+.panel .gd input { width: 100%; background: var(--bg); border: 1px solid var(--line-strong); border-radius: 6px; padding: 4px 8px; }
+.gd-buttons { display: flex; gap: 6px; justify-content: flex-end; }
+.panel { position: absolute; right: 0; top: calc(100% + 6px); z-index: 10; width: 340px; background: var(--tile);
          border: 1px solid var(--line-strong); border-radius: 8px; padding: 12px; box-shadow: 0 8px 24px rgba(0,0,0,.5); }
 .panel .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 8px; }
 .panel input[type=number] { width: 64px; }

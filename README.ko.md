@@ -19,7 +19,7 @@
 
 ## 데이터와 안전
 
-- [tarkov.dev](https://tarkov.dev) 공개 데이터만 씁니다.
+- [tarkov.dev](https://tarkov.dev) 공개 데이터를 쓰고, 끝낸 퀘스트를 알기 위해 게임 **로그 파일을 읽기만** 합니다 (PvE).
 - 게임 **메모리 읽기, 게임 파일 수정·꺼내기, 모드, 오버레이는 하지 않습니다.**
 
 출처와 라이선스: [NOTICE.md](NOTICE.md) · 라이선스: [MIT](LICENSE)

@@ -13,9 +13,10 @@
       <img src="{{ static_url('icons/ModBench.svg') }}" alt="">
       <span class="word"><span class="mod">Mod</span><span class="bench">Bench</span></span>
     </a>
-    <input id="search" class="search" type="search" placeholder="{{ t('home.searchPlaceholder') }}" autocomplete="off">
+    <input id="search" class="search bar-ctl" type="search" placeholder="{{ t('home.searchPlaceholder') }}" autocomplete="off">
     <div class="levels">
-      <button id="levelsBtn" type="button" class="btn" aria-expanded="false"></button>
+      <button id="questChip" type="button" class="quest-chip bar-ctl" hidden></button>
+      <button id="levelsBtn" type="button" class="btn bar-ctl" aria-expanded="false"></button>
       <div id="levelsPanel" class="panel" hidden></div>
     </div>
   </header>
@@ -44,10 +45,10 @@
 
   <main id="build" hidden>
     <div class="b-top">
-      <button type="button" class="btn" id="bBack">{{ t('build.back') }}</button>
+      <button type="button" class="btn bar-ctl" id="bBack">{{ t('build.back') }}</button>
       <h2 id="bTitle"></h2>
-      <button type="button" class="btn" id="bReset">{{ t('build.reset') }}</button>
-      <button type="button" class="btn" id="bClear">{{ t('build.clear') }}</button>
+      <button type="button" class="btn bar-ctl" id="bReset">{{ t('build.reset') }}</button>
+      <button type="button" class="btn bar-ctl" id="bClear">{{ t('build.clear') }}</button>
     </div>
     <p class="note" id="bMsg"></p>
     <div class="b-grid" id="bBody" hidden>

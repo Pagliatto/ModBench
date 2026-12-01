@@ -5,6 +5,7 @@
 - recent      : 최근 본 총 id (새것이 앞, 최대 RECENT_MAX개)
 - favorites   : 즐겨찾기한 총 id (누른 순서, 최대 FAVORITES_MAX개)
 - partFavorites : 즐겨찾기한 부품 id (조립 화면 부품 고르기의 별, 최대 PART_FAVORITES_MAX개)
+- gameDir     : 게임 설치 폴더 (로그를 읽어 끝낸 퀘스트를 앎). 비어 있으면 흔한 위치를 자동으로 찾음
 
 - 파일이 없으면 기본값으로 시작
 - 내용이 망가졌으면(JSON·글자 깨짐) 원본 그대로 옆에 settings.broken-<시각>.json 으로 보관한 뒤 기본값 (데이터를 버리지 않는 쪽)
@@ -13,6 +14,8 @@
 """
 
 import json
+import os
+import string
 import tempfile
 import threading
 import time
@@ -56,6 +59,7 @@ def _clean(raw) -> dict:
         "recent": seen[:RECENT_MAX],
         "favorites": _id_list(raw.get("favorites"))[:FAVORITES_MAX],
         "partFavorites": _id_list(raw.get("partFavorites"))[:PART_FAVORITES_MAX],
+        "gameDir": raw["gameDir"] if isinstance(raw.get("gameDir"), str) and len(raw["gameDir"]) <= 500 else "",
     }
 
 
@@ -114,6 +118,8 @@ def update(changes: dict) -> dict:
             merged["traders"] = {**current["traders"], **changes["traders"]}
         if "recent" in changes:
             merged["recent"] = changes["recent"]
+        if "gameDir" in changes:
+            merged["gameDir"] = changes["gameDir"]
         cleaned = _clean(merged)
         _write(cleaned)
         return cleaned
@@ -164,3 +170,54 @@ def _write(value: dict) -> None:
                 temp.unlink(missing_ok=True)
             except OSError:
                 pass
+
+
+# ---------- 게임 폴더 (로그 읽기, RaidBriefer settings.py 방식) ----------
+
+_found_game_dir: list = []  # 자동으로 찾은 결과를 기억 (드라이브를 매번 뒤지지 않게). [] = 아직 안 찾음
+
+
+def find_game_dir() -> str | None:
+    """모든 드라이브(C:, D:, E: …)에서 흔한 설치 위치를 찾아봄"""
+    for letter in string.ascii_uppercase:
+        candidate = Path(f"{letter}:\\") / "Battlestate Games" / "Escape from Tarkov"
+        try:
+            if (candidate / "Logs").is_dir():
+                return str(candidate)
+        except OSError:  # 빈 CD 드라이브 등
+            continue
+    return None
+
+
+def game_dir() -> str | None:
+    """저장한 게임 폴더, 없으면 자동으로 찾은 폴더 (못 찾으면 None)"""
+    saved = load()["gameDir"]
+    if saved:
+        return saved
+    if not _found_game_dir:
+        _found_game_dir.append(find_game_dir())
+    return _found_game_dir[0]
+
+
+def logs_dir() -> Path:
+    """게임 로그 폴더 = 설치 폴더 안의 Logs (게임 폴더를 모르면 없는 경로 → 로그 0개로 처리)"""
+    folder = game_dir()
+    return Path(folder) / "Logs" if folder else paths.USER_DIR / "no-game-folder" / "Logs"
+
+
+def check_game_dir(folder: str) -> int | None:
+    """그 폴더의 Logs 안에 있는 로그 폴더 개수. 0 = 게임 폴더가 아님(Logs 없음·비었음),
+    None = 있긴 한데 지금 못 읽음(권한·잠금) → 부르는 쪽이 지난 결과를 지우지 않게"""
+    logs = Path(folder) / "Logs"
+    try:
+        with os.scandir(logs) as entries:
+            return sum(1 for e in entries if e.name.lower().startswith("log_") and e.is_dir())
+    except (FileNotFoundError, NotADirectoryError):
+        return 0
+    except OSError:
+        return None
+
+
+def forget_found_game_dir() -> None:
+    """'자동 찾기'를 다시 누르면 처음부터 다시 찾음 (그 사이 게임을 깔았거나 드라이브를 연결했을 수 있음)"""
+    _found_game_dir.clear()

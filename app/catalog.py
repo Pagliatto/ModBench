@@ -5,6 +5,8 @@
 """
 
 import json
+import threading
+import time
 
 from app import corrections, settings, tarkov_api
 
@@ -25,9 +27,80 @@ def _optional(name: str):
         return None
 
 
+# ---------- 끝낸 퀘스트 (게임 로그, quest_log.py) ----------
+# 첫 읽기는 로그가 많으면 10초쯤 걸려서 뒤에서 읽고, 화면은 마지막 결과를 씀. 결과가 바뀌면 rev 가 올라감 → 화면이 다시 받음
+QUEST_RECHECK_SECONDS = 60  # 게임을 하는 동안 새로 끝낸 퀘스트를 이 간격으로 다시 확인 (색인 덕분에 빠름)
+_quest_lock = threading.Lock()
+_quest = {"done": frozenset(), "state": "idle", "folders": 0, "rev": 0, "checked": 0.0,
+          "running": False, "gen": 0, "again": False}  # gen: 게임 폴더를 바꿀 때마다 1씩 (읽는 중에 바뀌면 그 결과는 버리고 다시)
+
+
+def quest_snapshot() -> tuple[frozenset, dict]:
+    """끝낸 퀘스트와 화면용 상태를 **같은 순간**에 함께 (목록 계산과 rev 가 어긋나지 않게)"""
+    with _quest_lock:
+        return _quest["done"], {"state": _quest["state"], "done": len(_quest["done"]),
+                                "folders": _quest["folders"], "rev": _quest["rev"]}
+
+
 def done_quests() -> frozenset:
-    """끝낸 퀘스트 id. 게임 로그 읽기가 생기기 전까지는 비어 있음 → 퀘스트로 풀리는 판매는 '아직 안 됨'"""
-    return frozenset()
+    """끝낸 퀘스트 id (마지막으로 읽은 결과). 아직 못 읽었거나 로그가 없으면 비어 있음 → 퀘스트 조건은 '조건 필요'"""
+    return quest_snapshot()[0]
+
+
+def quest_status() -> dict:
+    """화면 위쪽 줄용: state = idle/reading/ok/noFolder/error, done = 끝낸 수, folders = 로그 폴더 수, rev"""
+    return quest_snapshot()[1]
+
+
+def game_dir_changed() -> None:
+    """게임 폴더를 바꿨을 때: 세대를 올리고 바로 다시 읽기 (읽는 중이면 끝난 뒤 다시)"""
+    with _quest_lock:
+        _quest["gen"] += 1
+    refresh_quests(force=True)
+
+
+def refresh_quests(force: bool = False) -> None:
+    """뒤에서 로그를 다시 읽음. 이미 읽는 중이면: force 는 '끝나면 한 번 더'로 예약, 아니면 건너뜀"""
+    with _quest_lock:
+        if _quest["running"]:
+            if force:
+                _quest["again"] = True
+            return
+        if not force and time.monotonic() - _quest["checked"] < QUEST_RECHECK_SECONDS and _quest["state"] != "idle":
+            return
+        _quest["running"] = True
+        if _quest["state"] in ("idle", "noFolder", "error"):
+            _quest["state"] = "reading"
+    threading.Thread(target=_read_quests, name="quest-log", daemon=True).start()
+
+
+def _read_quests() -> None:
+    from app import quest_log  # 로그를 안 쓰는 시험·도구에서는 불러오지 않게
+    while True:
+        with _quest_lock:
+            gen = _quest["gen"]
+            _quest["again"] = False
+        try:
+            folder = settings.game_dir()
+            count = settings.check_game_dir(folder) if folder else 0
+            if count is None:
+                # 폴더를 잠깐 못 읽음(권한·잠금): 지난 결과를 지우지 않고 상태만 오류 (데이터를 버리지 않는 쪽)
+                result = {"done": _quest["done"], "state": "error", "folders": _quest["folders"]}
+            elif not count:
+                result = {"done": frozenset(), "state": "noFolder", "folders": 0}
+            else:
+                result = {"done": quest_log.done_quest_ids("pve"), "state": "ok", "folders": count}
+        except Exception:
+            # 로그를 못 읽어도 화면은 그대로 (지난 결과 유지, 상태만 오류)
+            result = {"done": _quest["done"], "state": "error", "folders": _quest["folders"]}
+        with _quest_lock:
+            if gen != _quest["gen"] or _quest["again"]:
+                continue  # 읽는 동안 게임 폴더가 바뀌었거나 다시 읽기 요청 → 이 결과는 버리고 다시
+            changed = result["done"] != _quest["done"] or result["state"] != _quest["state"]
+            _quest.update(result, running=False, checked=time.monotonic())
+            if changed:
+                _quest["rev"] += 1
+            return
 
 
 def _int(value, default: int) -> int:
@@ -215,7 +288,7 @@ def guns(lang: str | None = None) -> dict:
     trader_list = traders(lang)
     user = user_levels(settings.load(), trader_list, max_player_level())
     flea = data.get("fleaMarket") or {}
-    quests = done_quests()
+    quests, quest_state = quest_snapshot()  # 이 목록 계산에 쓴 끝낸 퀘스트와 그 rev 를 함께 돌려줌
     trades = barter_index()
     barters_missing = trades is None
     trades = trades or {}
@@ -261,7 +334,8 @@ def guns(lang: str | None = None) -> dict:
     types = [{"id": cid, "name": names(categories[cid].get("name", "")), "count": n}
              for cid, n in sorted(type_count.items(), key=lambda kv: -kv[1]) if cid in categories]
     return {"guns": out, "types": types, "traders": trader_list, "names": route_names(out, names, lang),
-            "settings": user, "bartersMissing": barters_missing}  # 교환 정보가 없으면 '교환 없음'이라고 단정하지 않게
+            "settings": user, "bartersMissing": barters_missing,  # 교환 정보가 없으면 '교환 없음'이라고 단정하지 않게
+            "quests": quest_state}
 
 
 def route_names(gun_list: list, item_names, lang: str | None) -> dict:
@@ -363,7 +437,7 @@ def gun_detail(gun_id: str, lang: str | None = None) -> dict | None:
     trader_list = traders(lang)
     user = user_levels(settings.load(), trader_list, max_player_level())
     flea = data.get("fleaMarket") or {}
-    quests = done_quests()
+    quests, quest_state = quest_snapshot()
     trades = barter_index() or {}
     crafts, rewards = craft_index(), reward_index()
 
@@ -433,4 +507,5 @@ def gun_detail(gun_id: str, lang: str | None = None) -> dict | None:
         "names": route_names([{"routes": p["routes"]} for p in parts.values()], names, lang),
         "settings": user,
         "bartersMissing": barter_index() is None,
+        "quests": quest_state,
     }
