@@ -62,5 +62,15 @@
     "hammer": "해머",
     "trigger": "방아쇠",
     "nvg": "야간 투시경"
+  },
+  "data": {
+    "usingSaved": "저장된 정보를 사용해요. ({time} 확인)",
+    "retryLater": "⚠ 최근에 확인을 실패해서 {minutes}분 뒤에 다시 시도해요. 지금은 {time} 확인한 정보를 보여줘요.",
+    "checkFailed": "⚠ tarkov.dev 확인에 실패했어요({error}). {time} 확인한 정보를 보여줘요.",
+    "noData": "tarkov.dev에서 정보를 받지 못했고, 저장된 정보도 없어요. ({error}) 인터넷 연결을 확인하고 잠시 후 다시 시도해 주세요.",
+    "updated": "tarkov.dev에서 바뀐 정보를 받아왔어요: {names}",
+    "upToDate": "tarkov.dev 확인 완료: 바뀐 정보가 없어요.",
+    "notSaved": "{name} 정보가 아직 저장되어 있지 않아요.",
+    "updating": "데이터 받는 중…"
   }
 }

@@ -8,7 +8,7 @@
 
 from flask import Flask, abort, jsonify, render_template, request
 
-from app import i18n
+from app import i18n, tarkov_api
 
 HOST = "127.0.0.1"  # 이 PC 에서만 열림
 PORT = 8775
@@ -49,8 +49,27 @@ def api_state():
     return jsonify({"app": APP_NAME, "status": "ok"})
 
 
+@app.route("/api/data")
+def api_data():
+    """tarkov.dev 데이터 상태 (화면 아래 줄: 언제 받았나·받는 중·실패 안내)"""
+    return jsonify(tarkov_api.status())
+
+
+@app.post("/api/data/refresh")
+def api_data_refresh():
+    """'다시 받기' 버튼: 시간 간격을 무시하고 지금 확인 (끝날 때까지 기다림)"""
+    if request.get_json(silent=True) is None:  # 다른 사이트의 단순 폼 전송은 JSON 이 아님 → 거절
+        abort(400)
+    try:
+        message = tarkov_api.update_all(force=True)
+    except tarkov_api.DataError as error:
+        return jsonify({**tarkov_api.status(), "message": str(error)}), 503
+    return jsonify({**tarkov_api.status(), "message": message})
+
+
 def serve(port: int = PORT) -> None:
     """서버 켜기 (브라우저 방식·프로그램 창 방식이 같이 씀). 끝날 때까지 돌아오지 않음"""
+    tarkov_api.update_in_background()  # 화면을 막지 않고 뒤에서 데이터 확인
     app.run(host=HOST, port=port, debug=False)
 
 
