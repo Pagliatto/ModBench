@@ -120,7 +120,35 @@ def _prepare_webview() -> None:
         pass
 
 
+def _user_dir_writable() -> bool:
+    """기록 폴더(user_data)를 만들고 파일을 쓸 수 있는지. Program Files·압축 파일 안 등 쓰기가 막힌 곳이면 False"""
+    probe = USER_DIR / ".write-test"
+    try:
+        USER_DIR.mkdir(exist_ok=True)
+        probe.write_bytes(b"")
+        probe.unlink()
+        return True
+    except OSError:
+        return False
+
+
+def _show_message(title: str, text: str) -> None:
+    """창이 뜨기 전에 알릴 것: Windows 기본 알림 창 (검은 창 없이 켜도 보임)"""
+    try:
+        import ctypes
+
+        ctypes.windll.user32.MessageBoxW(None, text, title, 0x10)  # 0x10 = 빨간 ✕ 아이콘
+    except Exception:
+        print(title, text, sep="\n", file=sys.stderr)
+
+
 def main() -> None:
+    # 쓰기가 막힌 폴더면 개발자용 오류 창 대신 쉬운 안내 후 끝냄 (2026-12-02 exe 시험: 'Unhandled exception' 창이 떴음)
+    if not _user_dir_writable():
+        from app import i18n
+        lang = i18n.system_lang()  # 설정 파일도 못 읽을 수 있으니 윈도우 언어로
+        _show_message(i18n.t("start.noWriteTitle", lang), i18n.t("start.noWrite", lang, folder=str(paths.HOME_DIR)))
+        return
     port = server.PORT
     if "--port" in sys.argv:  # 시험용: 이미 켜 둔 프로그램과 겹치지 않게 다른 번호로
         port = int(sys.argv[sys.argv.index("--port") + 1])
@@ -152,9 +180,12 @@ def run() -> None:
     try:
         main()
     except Exception:
-        # 검은 창 없이(pythonw·exe) 켜면 오류가 안 보이므로 파일로 남김
-        USER_DIR.mkdir(exist_ok=True)
-        (USER_DIR / "error.log").write_text(traceback.format_exc(), encoding="utf-8")
+        # 검은 창 없이(pythonw·exe) 켜면 오류가 안 보이므로 파일로 남김 (남기지 못해도 원래 오류를 가리지 않게)
+        try:
+            USER_DIR.mkdir(exist_ok=True)
+            (USER_DIR / "error.log").write_text(traceback.format_exc(), encoding="utf-8")
+        except OSError:
+            pass
         raise
     sys.exit(0)
 

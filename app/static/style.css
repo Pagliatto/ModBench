@@ -226,6 +226,7 @@ main { flex: 1; overflow: auto; padding: 12px 16px; }
 
 /* 총 카드 목록 */
 .grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.grid > .note { grid-column: 1 / -1; }  /* 안내 문장(불러오는 중·오류·검색 결과 없음)은 칸 하나가 아니라 줄 전체로 */
 .gun { position: relative; display: flex; flex-direction: column; gap: 4px; text-align: left; background: var(--tile);
        border: 1px solid var(--line-strong); border-radius: 8px; padding: 8px; cursor: pointer; min-width: 0; }
 .gun:hover { background: var(--tile-hover); border-color: var(--mint); }
