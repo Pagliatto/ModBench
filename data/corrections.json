@@ -1,0 +1,103 @@
+{
+  "_about": "ModBench 가 직접 적는 게임 사실 (dev 에 없거나 dev 와 다른 것). 항목마다 공식 위키 출처와 확인 날짜. 위키 내용은 CC BY-NC-SA (NOTICE.md).",
+  "excludeBarters": {
+    "_rule": "퀘스트 아이템(dev itemCategories 'quest-item')을 내야 하는 교환은 자동으로 뺌 (끝난 이벤트). 자동으로 못 잡는 것만 여기에 적음",
+    "items": []
+  },
+  "raidSources": {
+    "_rule": "인레이드에서 구하는 곳. who = dev 맵 이름표(maps_ko/en 의 보스·세력 키), map = dev 맵 id. 위키 총 페이지의 Location 절",
+    "items": [
+      {
+        "item": "5b3b713c5acfc4330140bd8d",
+        "wiki": "https://escapefromtarkov.fandom.com/wiki/Tokarev_TT-33_7.62x25_TT_pistol_(Golden)",
+        "checked": "2026-12-01",
+        "note": "TT-33 (Golden)",
+        "who": "bossBully"
+      },
+      {
+        "item": "5c46fbd72e2216398b5a8c9c",
+        "wiki": "https://escapefromtarkov.fandom.com/wiki/SVDS_7.62x54R_sniper_rifle",
+        "checked": "2026-12-01",
+        "note": "SVDS",
+        "map": "5704e5fad2720bc05b8b4567"
+      },
+      {
+        "item": "5df24cf80dee1b22f862e9bc",
+        "wiki": "https://escapefromtarkov.fandom.com/wiki/ORSIS_T-5000M_7.62x51_bolt-action_sniper_rifle",
+        "checked": "2026-12-01",
+        "note": "T-5000M (Reserve)",
+        "map": "5704e5fad2720bc05b8b4567"
+      },
+      {
+        "item": "5df24cf80dee1b22f862e9bc",
+        "wiki": "https://escapefromtarkov.fandom.com/wiki/ORSIS_T-5000M_7.62x51_bolt-action_sniper_rifle",
+        "checked": "2026-12-01",
+        "note": "T-5000M (Streets)",
+        "map": "5714dc692459777137212e12"
+      },
+      {
+        "item": "6275303a9f372d6ea97f9ec7",
+        "wiki": "https://escapefromtarkov.fandom.com/wiki/Milkor_M32A1_MSGL_40mm_grenade_launcher",
+        "checked": "2026-12-01",
+        "note": "M32A1",
+        "who": "followerBigPipe"
+      },
+      {
+        "item": "64ca3d3954fc657e230529cc",
+        "wiki": "https://escapefromtarkov.fandom.com/wiki/Kalashnikov_PKP_7.62x54R_infantry_machine_gun",
+        "checked": "2026-12-01",
+        "note": "PKP",
+        "who": "bossBoar"
+      },
+      {
+        "item": "65290f395ae2ae97b80fdf2d",
+        "wiki": "https://escapefromtarkov.fandom.com/wiki/SIG_MCX-SPEAR_6.8x51_assault_rifle",
+        "checked": "2026-12-01",
+        "note": "MCX-SPEAR (Rogues)",
+        "who": "ExUsec"
+      },
+      {
+        "item": "65290f395ae2ae97b80fdf2d",
+        "wiki": "https://escapefromtarkov.fandom.com/wiki/SIG_MCX-SPEAR_6.8x51_assault_rifle",
+        "checked": "2026-12-01",
+        "note": "MCX-SPEAR (Interchange KIBA)",
+        "map": "5714dbc024597771384a510d"
+      },
+      {
+        "item": "65290f395ae2ae97b80fdf2d",
+        "wiki": "https://escapefromtarkov.fandom.com/wiki/SIG_MCX-SPEAR_6.8x51_assault_rifle",
+        "checked": "2026-12-01",
+        "note": "MCX-SPEAR (Labs)",
+        "map": "5b0fc42d86f7744a585f9105"
+      },
+      {
+        "item": "669fa3d876116c89840b1217",
+        "wiki": "https://escapefromtarkov.fandom.com/wiki/Magnum_Research_Desert_Eagle_L6_.50_AE_pistol_(WTS)",
+        "checked": "2026-12-01",
+        "note": "Desert Eagle L6 (WTS)",
+        "who": "bossKnight"
+      },
+      {
+        "item": "67d0576f29f580ebc10efd08",
+        "wiki": "https://escapefromtarkov.fandom.com/wiki/TheAKGuy_AK-50_.50_BMG_anti-materiel_rifle",
+        "checked": "2026-12-01",
+        "note": "AK-50",
+        "who": "bossZryachiy"
+      },
+      {
+        "item": "69f9ebbcaae020b0db02f65d",
+        "wiki": "https://escapefromtarkov.fandom.com/wiki/Norinco_QBZ-191_5.8x42_assault_rifle",
+        "checked": "2026-12-01",
+        "note": "QBZ-191",
+        "who": "blackDivision"
+      },
+      {
+        "item": "6a3bffbebc377285900b85cf",
+        "wiki": "https://escapefromtarkov.fandom.com/wiki/Howa_Type_20_5.56x45_assault_rifle",
+        "checked": "2026-12-01",
+        "note": "Howa Type 20",
+        "who": "blackDivision"
+      }
+    ]
+  }
+}
