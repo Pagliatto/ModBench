@@ -100,20 +100,21 @@ function describeRoute(r) {
 // 카드 아래 구하는 법 배지: 앞에서 MAX_BADGES 개 + 나머지는 "+N". 배지 줄에 마우스를 올리면 팝업 카드로 전부
 function routeBadges(gun) {
   const box = el("div", "badges");
+  const list = el("div", "badge-list"); // 배지는 이 안에서 줄바꿈, ⓘ 는 오른쪽 끝 첫 줄에 고정
   const routes = gun.routes;
   if (!routes.length) {
-    box.append(el("span", "badge b-x", t(routeCtx().bartersMissing ? "buy.noSale" : "buy.cannot")));
+    list.append(el("span", "badge b-x", t(routeCtx().bartersMissing ? "buy.noSale" : "buy.cannot")));
   } else {
     const shown = routes.length > MAX_BADGES ? routes.slice(0, MAX_BADGES - 1) : routes;
     for (const r of shown) {
       const d = describeRoute(r);
-      box.append(el("span", "badge " + d.cls, d.text));
+      list.append(el("span", "badge " + d.cls, d.text));
     }
-    if (routes.length > shown.length) box.append(el("span", "badge b-more", t("buy.more", { n: routes.length - shown.length })));
+    if (routes.length > shown.length) list.append(el("span", "badge b-more", t("buy.more", { n: routes.length - shown.length })));
   }
   // 홈 카드: 누르면 팝업 (마우스만 올려도 뜨면 카드가 촘촘해서 너무 자주 뜸 — 사용자 2026-12-01)
   box.classList.add("clickable");
-  box.append(el("span", "badge b-info", "ⓘ"));
+  box.append(list, infoIcon());
   box.tabIndex = 0;
   box.setAttribute("role", "button");
   box.title = t("buy.showRoutes");
@@ -125,6 +126,25 @@ function routeBadges(gun) {
   box.onclick = toggle;
   box.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(e); } };
   return box;
+}
+
+// 누르면 더 볼 수 있다는 표시: 테두리 없는 회색 ⓘ 그림 (글자 ⓘ 는 글꼴마다 위아래가 달라 그림으로)
+function infoIcon() {
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("viewBox", "0 0 16 16");
+  svg.setAttribute("aria-hidden", "true");
+  svg.classList.add("info-icon");
+  const circle = document.createElementNS(ns, "circle");
+  circle.setAttribute("cx", "8"); circle.setAttribute("cy", "8"); circle.setAttribute("r", "6.6");
+  circle.setAttribute("fill", "none"); circle.setAttribute("stroke", "currentColor"); circle.setAttribute("stroke-width", "1.5");
+  const stem = document.createElementNS(ns, "path");
+  stem.setAttribute("d", "M8 7.2v4.3"); stem.setAttribute("stroke", "currentColor");
+  stem.setAttribute("stroke-width", "1.7"); stem.setAttribute("stroke-linecap", "round");
+  const dot = document.createElementNS(ns, "circle");
+  dot.setAttribute("cx", "8"); dot.setAttribute("cy", "4.9"); dot.setAttribute("r", "1"); dot.setAttribute("fill", "currentColor");
+  svg.append(circle, stem, dot);
+  return svg;
 }
 
 // ---------- 구하는 법 팝업 카드 ----------
