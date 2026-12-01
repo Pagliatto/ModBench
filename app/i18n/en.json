@@ -274,6 +274,7 @@
     "noParts": "There are no parts to recommend.",
     "lockOn": "Lock this slot (the recommendation won't change it)",
     "lockOff": "Unlock",
-    "notFoundInTime": "Too many incompatible parts to find a matching build in time. Here is the closest one. Locking the parts you want makes it faster."
+    "notFoundInTime": "Too many incompatible parts to find a matching build in time. Here is the closest one. Locking the parts you want makes it faster.",
+    "magazineKept": "Your current magazine is kept (it's a matter of taste)."
   }
 }

@@ -93,7 +93,7 @@ function renderRecommend() {
   opts.append(only, budgetBox);
 
   const locks = Object.keys(lockedSlots()).length;
-  const lockNote = el("p", "set-help", locks ? t("rec.locks", { n: locks }) : t("rec.lockHint"));
+  const lockNote = el("p", "set-help", (locks ? t("rec.locks", { n: locks }) : t("rec.lockHint")) + " " + t("rec.magazineKept"));
 
   const make = el("button", "btn primary rec-make", t("rec.make"));
   make.type = "button";

@@ -378,6 +378,27 @@ def _with_parent_locks(locks: dict, current) -> dict:
     return out
 
 
+def _magazine_locks(detail: dict, locks: dict, current) -> dict:
+    """탄창 자리는 추천이 바꾸지 않음 (사용자 2026-12-01: 탄창은 취향) → 지금 탄창으로 고정 (비어 있으면 빈 채로).
+    탄창 자리 = 들어갈 수 있는 부품이 모두 탄창 용량(capacity)이 있는 자리 (dev 159개 총 모두 총에 바로 붙은 자리).
+    수치에는 그대로 들어감 (총에 실제로 끼워진 탄창이니까). 필수 자리인데 비어 있으면(모두 비우기 뒤) 고정하지 않음"""
+    out = dict(locks)
+    current = current if isinstance(current, dict) else {}
+    gun = detail["gun"]
+    for slot in gun["slots"]:
+        allowed = [detail["parts"][x] for x in slot["allowed"] if x in detail["parts"]]
+        if not allowed or any(p.get("capacity") is None for p in allowed):
+            continue
+        path = gun["id"] + "/" + slot["id"]
+        if path in out:
+            continue
+        if current.get(path):
+            out[path] = current[path]
+        elif not slot.get("required"):
+            out[path] = None
+    return out
+
+
 def _tree_ok(detail: dict, build: dict, locks: dict) -> bool:
     """조립이 실제로 끼울 수 있는 모양인지: 모든 경로가 총에서 이어지고, 그 자리에 맞는 부품이고, 필수 자리가 다 찼고,
     고정을 지킴 (부품 고정은 그 자리에 그 부품, 빈 자리 고정은 빈 채로, 필수 자리의 빈 고정은 무시)"""
@@ -466,7 +487,7 @@ def recommend(detail: dict, ergo_min=None, recoil_max=None, budget=None, locks=N
     """후보 3개 (가장 싼·반동 가장 낮은·에르고 가장 높은). 조건을 만족하는 것이 없으면 가장 가까운 것 하나.
     current: 지금 조립 {경로: 부품 id}. 끼울 수 있는 모양이고 조건을 만족하면 첫 답 → 적어도 지금보다 못한 답은 안 나옴.
     고정한 자리의 위쪽 자리도 current 의 부품으로 고정함 (_with_parent_locks)"""
-    locks = _with_parent_locks(locks or {}, current)
+    locks = _magazine_locks(detail, _with_parent_locks(locks or {}, current), current)
     gun = detail["gun"]
     g_r = gun["recoilV"] or 0
     gun_price = _gun_price(detail)
@@ -532,7 +553,7 @@ RANGE_LIMIT = 5.0  # 초. 막대 범위 계산 (보통 0.1초 아래)
 def front_2d(detail: dict, locks=None, only_buyable=True, current=None) -> list:
     """가능한 (에르고, 수직 반동) 끝선 [[에르고, 반동], …] (가격 무시) — 화면 막대의 범위·가능 여부 표시용.
     같이 못 쓰는 부품은 따지지 않음 (빠르게 보여 주는 범위라서. 실제 추천은 따짐). 시간이 넘으면 빈 목록"""
-    locks = _with_parent_locks(locks or {}, current)
+    locks = _magazine_locks(detail, _with_parent_locks(locks or {}, current), current)
     solver = _Solver(detail, locks, only_buyable, frozenset(), use_price=False,
                      deadline=time.monotonic() + RANGE_LIMIT)
     try:
