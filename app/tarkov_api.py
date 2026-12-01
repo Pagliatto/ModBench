@@ -310,6 +310,7 @@ class _State:
         self.retry_after = 0.0               # 실행 중 다시 시도할 시각 (monotonic: PC 시계를 바꿔도 영향 없음)
         self.updating = False
         self.finished_at = 0.0               # 마지막 받기 시도가 끝난 시각 (monotonic). 기다리던 요청이 결과를 같이 씀
+        self.next_auto = 0.0                 # 켜 둔 동안 저절로 확인할지 다음에 따져 볼 시각 (monotonic, auto_update)
 
 
 _state = {src: _State() for src in SOURCES}
@@ -409,6 +410,22 @@ def update_in_background(src: str | None = None) -> None:
     """프로그램을 켤 때·모드를 바꿨을 때: 화면을 막지 않고 뒤에서 확인"""
     src = _src(src)
     threading.Thread(target=_quiet_update, args=(src,), name=f"tarkov-data-{src}", daemon=True).start()
+
+
+AUTO_LOOK_SECONDS = 5 * 60  # 켜 둔 동안 '확인할 때가 됐나'를 따져 보는 간격 (실제 확인은 CHECK_HOURS 마다)
+
+
+def auto_update(src: str | None = None) -> None:
+    """켜 둔 동안 저절로 새로 받기 (사용자 2026-12-01: 플리 가격이 계속 바뀜). 화면이 몇 초마다 부름.
+    5분에 한 번만 따져 보고, 받기는 update_all 규칙대로 (마지막 확인 뒤 CHECK_HOURS 지났을 때만, 실패하면 기다림).
+    물어보기만 하고 바뀐 파일만 받음 (ETag) → 거의 0바이트. 새로 받으면 revision 이 올라 화면이 다시 그림"""
+    src = _src(src)
+    st = _state[src]
+    now = time.monotonic()
+    if st.updating or now < st.next_auto:
+        return
+    st.next_auto = now + AUTO_LOOK_SECONDS
+    update_in_background(src)
 
 
 def _quiet_update(src: str) -> None:

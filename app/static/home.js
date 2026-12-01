@@ -450,10 +450,12 @@ async function pollData() {
     showQuests(data.quests);
     // 받기가 끝났고 (목록이 아직 없거나 데이터 번호가 바뀌었으면) 목록 다시 받기.
     // 끝낸 퀘스트(로그)가 바뀌어도 '구하는 법'이 바뀌므로 다시 받음 (조립 화면이면 그 총도)
+    // 데이터가 새로 받아져도(켜 둔 동안 한 시간마다 확인, 가격 등) 조립 화면의 부품 정보를 다시 받음 — 조립은 그대로
     const questChanged = state.data && data.quests && data.quests.rev !== state.questRev;
-    if (!data.updating && (!state.data || data.revision !== state.revision || questChanged)) {
+    const dataChanged = state.data && data.revision !== state.revision;
+    if (!data.updating && (!state.data || dataChanged || questChanged)) {
       await loadHome();
-      if (questChanged && !$("build").hidden) await builderRefresh();
+      if ((questChanged || dataChanged) && !$("build").hidden && !modeSwitching) await builderRefresh();
     }
   } catch (error) {
     // 서버가 잠깐 대답 못 해도 다음에 다시
