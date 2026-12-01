@@ -293,9 +293,12 @@ def overlap(new, corrections):
         if not isinstance(rows, dict):
             continue
         for e in rows.get("items") or ():
-            iid = e.get("item") if isinstance(e, dict) else None
-            if isinstance(iid, str) and iid not in ids:
-                lines.append(f"{section}: {iid} 가 dev 에 없어요 ({e.get('wiki', '')})")
+            if not isinstance(e, dict):
+                continue
+            for field in ("item", "add"):  # add = 기본 조립에 더하는 부품 (presetParts)
+                iid = e.get(field)
+                if isinstance(iid, str) and iid not in ids:
+                    lines.append(f"{section}: {iid} 가 dev 에 없어요 ({e.get('wiki', '')})")
     return lines
 
 
