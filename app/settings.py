@@ -6,6 +6,7 @@
 - favorites   : 즐겨찾기한 총 id (누른 순서, 최대 FAVORITES_MAX개)
 - partFavorites : 즐겨찾기한 부품 id (조립 화면 부품 고르기의 별, 최대 PART_FAVORITES_MAX개)
 - gameDir     : 게임 설치 폴더 (로그를 읽어 끝낸 퀘스트를 앎). 비어 있으면 흔한 위치를 자동으로 찾음
+- lang        : 화면 언어 ("ko"·"en"). 비어 있으면 윈도우 언어를 따름 (i18n.current_lang)
 
 - 파일이 없으면 기본값으로 시작
 - 내용이 망가졌으면(JSON·글자 깨짐) 원본 그대로 옆에 settings.broken-<시각>.json 으로 보관한 뒤 기본값 (데이터를 버리지 않는 쪽)
@@ -15,6 +16,7 @@
 
 import json
 import os
+import re
 import string
 import tempfile
 import threading
@@ -29,6 +31,8 @@ RECENT_MAX = 6
 FAVORITES_MAX = 500  # 이상한 파일로 끝없이 커지지 않게 (총은 200개 정도)
 PART_FAVORITES_MAX = 3000  # 부품은 2,300개 정도
 MAX_LEVEL_GUARD = 1000  # 데이터가 없을 때 받아들이는 최대값 (이상한 숫자 거르기용)
+
+LANG_CODE = re.compile("[a-z]{2}")
 
 _lock = threading.Lock()
 
@@ -60,6 +64,8 @@ def _clean(raw) -> dict:
         "favorites": _id_list(raw.get("favorites"))[:FAVORITES_MAX],
         "partFavorites": _id_list(raw.get("partFavorites"))[:PART_FAVORITES_MAX],
         "gameDir": raw["gameDir"] if isinstance(raw.get("gameDir"), str) and len(raw["gameDir"]) <= 500 else "",
+        # 어떤 언어가 있는지는 i18n 이 앎 → 여기서는 모양만 (영문 소문자 2글자), 사전에 없는 언어면 i18n 이 윈도우 언어로
+        "lang": raw["lang"] if isinstance(raw.get("lang"), str) and LANG_CODE.fullmatch(raw["lang"]) else "",
     }
 
 
@@ -120,6 +126,8 @@ def update(changes: dict) -> dict:
             merged["recent"] = changes["recent"]
         if "gameDir" in changes:
             merged["gameDir"] = changes["gameDir"]
+        if "lang" in changes:
+            merged["lang"] = changes["lang"]
         cleaned = _clean(merged)
         _write(cleaned)
         return cleaned

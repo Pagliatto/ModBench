@@ -90,7 +90,6 @@
     "sortRecoilDesc": "반동 높은순"
   },
   "levels": {
-    "button": "캐릭터 {level} · 상인 레벨",
     "title": "내 레벨",
     "option": "{level} (캐릭터 {player}+)",
     "note": "바꾸면 바로 저장되고, 살 수 있나 표시가 다시 계산돼요."
@@ -119,20 +118,44 @@
     "notice": "비공식 팬 도구 · Battlestate Games 와 관련 없음"
   },
   "settings": {
-    "readFailed": "설정 파일을 읽지 못했어요. 다른 프로그램(백신 등)이 잠깐 잡고 있을 수 있어요. 잠시 후 다시 시도해 주세요. 기존 설정은 그대로 있어요."
+    "readFailed": "설정 파일을 읽지 못했어요. 다른 프로그램(백신 등)이 잠깐 잡고 있을 수 있어요. 잠시 후 다시 시도해 주세요. 기존 설정은 그대로 있어요.",
+    "title": "설정",
+    "close": "닫기",
+    "chip": "캐릭터 {level} · 퀘스트 {n}",
+    "chipReading": "캐릭터 {level} · 로그 읽는 중",
+    "chipNoLog": "캐릭터 {level} · 로그 못 찾음",
+    "chipHint": "내 레벨·끝낸 퀘스트 (누르면 설정)",
+    "tabProgress": "내 진행",
+    "tabGeneral": "일반",
+    "tabAbout": "정보·신고",
+    "langTitle": "언어 (Language)",
+    "langHelp": "화면 글자와 게임 정보(아이템·상인·퀘스트 이름)의 언어예요. 바꾸면 화면을 다시 불러와요.",
+    "langAuto": "자동 (윈도우: {lang})",
+    "versionTitle": "버전",
+    "devBuild": "개발 중 (아직 배포 없음)",
+    "releases": "배포 페이지 (깃허브)",
+    "reportTitle": "문제 신고·기능 제안",
+    "reportHelp": "버그나 바라는 점은 깃허브 Issues 에 남겨 주세요. [내용 복사]를 누르고 신고 글에 붙여 넣으면 버전 같은 정보가 같이 들어가요.",
+    "noLogFiles": "⚠ 게임 로그 파일은 올리지 마세요. 로그 안에 로그인 정보가 들어 있어요.",
+    "copy": "내용 복사",
+    "copied": "복사했어요. 신고 글에 붙여 넣어 주세요.",
+    "copyFailed": "복사하지 못했어요.",
+    "reportOpen": "깃허브에 신고 열기",
+    "reportTemplate": "[ModBench 버그 신고 / Bug report]\n버전 / Version: v{version}\nWindows: {windows}\n화면 언어 / Language: {lang}\n데이터 확인 / Data checked: {data}\n퀘스트 로그 / Quest log: {quests}\n무엇을 하다가 / What were you doing:\n어떻게 됐나요 / What happened:\n원래는 / Expected:\n다시 해도 생기나요 / Happens again:\n※ 게임 로그 파일은 올리지 마세요 / Do not upload game log files"
   },
   "quests": {
     "done": "퀘스트 {n}개 완료 (로그)",
     "reading": "로그 읽는 중…",
     "noFolder": "게임 폴더를 못 찾았어요",
     "error": "로그를 읽지 못했어요",
-    "hint": "게임 로그에서 끝낸 퀘스트를 읽어요 (PvE, 마지막 초기화 이후). 누르면 게임 폴더를 바꿀 수 있어요.",
+    "hint": "게임 로그에서 끝낸 퀘스트를 읽어 퀘스트로 풀리는 부품을 판단해요 (PvE, 마지막 초기화 이후). 로그는 읽기만 해요.",
     "folderTitle": "게임 폴더 (끝낸 퀘스트 읽기)",
     "folderPlaceholder": "예: C:\\Battlestate Games\\Escape from Tarkov",
     "folderNote": "비워 두면 흔한 위치를 자동으로 찾아요. 로그는 읽기만 해요.",
     "save": "저장",
     "auto": "자동 찾기",
     "saved": "저장했어요. 로그를 다시 읽어요.",
-    "badFolder": "그 폴더에서 게임 로그(Logs 폴더)를 찾지 못했어요."
+    "badFolder": "그 폴더에서 게임 로그(Logs 폴더)를 찾지 못했어요.",
+    "title": "끝낸 퀘스트 (게임 로그)"
   }
 }
