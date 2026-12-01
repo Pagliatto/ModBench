@@ -1,4 +1,4 @@
-"""tarkov.dev 공개 데이터가 지난번과 달라졌는지 보고, 달라졌으면 디스코드 관리자 채널에 요약을 보낸다.
+"""tarkov.dev 공개 데이터가 지난번과 달라졌는지 보고, 달라졌으면 디스코드 데이터-알림 채널에 요약을 보낸다.
 (RaidBriefer .github/scripts/dev_data_watch.py 방식을 ModBench 가 쓰는 칸에 맞게 줄임)
 
 깃허브 Actions(.github/workflows/dev-data-watch.yml)가 하루 한 번, PvE(pve)와 PvP(regular) 데이터를 따로 실행한다.

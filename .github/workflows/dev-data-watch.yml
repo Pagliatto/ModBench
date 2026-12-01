@@ -1,4 +1,4 @@
-# 하루 한 번 tarkov.dev 데이터(총·부품 수치, 상인 판매, 계산식 재검증)를 지난번과 비교해서, 바뀌었으면 디스코드 관리자 채널에 알린다.
+# 하루 한 번 tarkov.dev 데이터(총·부품 수치, 상인 판매, 계산식 재검증)를 지난번과 비교해서, 바뀌었으면 디스코드 데이터-알림 채널에 알린다.
 # (RaidBriefer .github/workflows/dev-data-watch.yml 방식)
 # 지난 상태(요약본)는 dev-data-snapshot 가지의 snapshot-pve.json · snapshot-regular.json 에 둔다 (main 과 섞이지 않음, 가지 기록이 곧 변경 이력).
 # 손으로 실행(Run workflow)하면 기본은 미리 보기: 디스코드로 보내지 않고 기준도 바꾸지 않고, 보낼 내용만 실행 기록에 찍는다.
