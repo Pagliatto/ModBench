@@ -62,5 +62,15 @@
     "hammer": "Hammer",
     "trigger": "Trigger",
     "nvg": "Night vision"
+  },
+  "data": {
+    "usingSaved": "Using saved data. (checked {time})",
+    "retryLater": "⚠ The last check failed, so it will retry in {minutes} min. Showing data checked {time}.",
+    "checkFailed": "⚠ Couldn't check tarkov.dev ({error}). Showing data checked {time}.",
+    "noData": "Couldn't get data from tarkov.dev and there's no saved data. ({error}) Check your internet connection and try again shortly.",
+    "updated": "Downloaded updated data from tarkov.dev: {names}",
+    "upToDate": "tarkov.dev check done: nothing changed.",
+    "notSaved": "{name} data isn't saved yet.",
+    "updating": "Updating data…"
   }
 }

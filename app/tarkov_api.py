@@ -1,0 +1,434 @@
+"""tarkov.dev 공개 데이터(json.tarkov.dev)를 받아서 저장해 두는 파일 (RaidBriefer tarkov_api.py 방식).
+
+동작 방식
+1. 저장해 둔 파일(cache/)이 있으면 그걸 바로 쓴다 → 프로그램이 빨리 켜짐
+2. 한 시간(CHECK_HOURS)마다 "바뀐 게 있나요?"만 물어본다 (ETag 확인)
+   - 안 바뀌었으면 서버가 "그대로예요(304)"라고만 답함 → 거의 0바이트
+   - 바뀐 파일만 새로 받는다
+3. 확인에 실패하면 저장본을 계속 쓰고, 언제 정보인지 안내한다
+4. 실패한 뒤에는 바로 또 시도하지 않고 점점 오래 기다린다 (1분 → 2분 → … 최대 60분, 서버 배려)
+5. 받은 데이터가 저장본의 절반도 안 되면 서버 장애로 보고 받지 않는다 (좋은 저장본을 지키기)
+
+저장 파일 (cache/, 깃에 안 올림)
+- pve_items.json  : 총·부품·완성 총(프리셋)만, 쓰는 칸만 남김 (원본 약 17MB → 수 MB)
+- pve_items_ko/en : 아이템·종류 이름 (Name·ShortName 만)
+- pve_traders(+_ko/en) : 상인 레벨 조건·이름
+- pve_tasks_ko/en : 퀘스트 이름 (퀘스트로 풀리는 부품 표시용, name 만)
+- _meta.json      : 파일별 ETag(버전 표시)와 마지막 확인 시각
+"""
+
+import json
+import math
+import tempfile
+import threading
+import time
+from pathlib import Path
+
+import requests
+
+from app import i18n, paths
+
+BASE_URL = "https://json.tarkov.dev"
+GAME_MODE = "pve"  # 지금은 PvE 만 (PvP 는 나중 후보 → `/regular/…`)
+CACHE_DIR = paths.CACHE_DIR
+META_FILE = CACHE_DIR / "_meta.json"
+CHECK_HOURS = 1  # 이 시간마다 바뀐 게 있는지 확인
+# 저장 모양 번호: 남기는 칸(KEEP_ITEM_FIELDS 등)을 바꾸면 1 올림 → 옛 저장본은 ETag 없이 한 번 새로 받음
+# (안 올리면 서버는 '그대로예요(304)'라고 해서 새 칸이 영영 안 들어옴)
+CACHE_VERSION = 2
+TIMEOUT_SECONDS = 60
+
+DATA_FILES = [
+    "items", "items_ko", "items_en",
+    "traders", "traders_ko", "traders_en",
+    "tasks_ko", "tasks_en",
+]
+
+# items 에서 남길 것: 이 종류(types)가 하나라도 있는 아이템, 그리고 아래 칸만
+KEEP_TYPES = {"gun", "mods", "preset"}
+KEEP_ITEM_FIELDS = (
+    "id", "name", "shortName", "types", "categories", "properties",
+    # 부품 수치: 반동·정확도는 맨 위 칸이 % 숫자(예 -5 = -5%)로 계산식(design.md 4번)이 쓰는 값.
+    # properties 안의 recoilModifier 는 같은 값의 소수(-0.05)라 헷갈리지 않게 맨 위 칸을 씀
+    "ergonomicsModifier", "recoilModifier", "accuracyModifier", "weight", "velocity",
+    "conflictingItems", "conflictingSlotIds", "conflictingCategories",
+    "buyFromTrader", "minLevelForFlea", "containsItems",
+    "iconLink", "gridImageLink", "baseImageLink", "image512pxLink", "wikiLink",
+)
+KEEP_NAME_SUFFIXES = {"items": (" Name", " ShortName"), "tasks": (" name",), "traders": None}  # None = 다 남김
+
+RETRY_START_SECONDS = 60
+RETRY_MAX_SECONDS = 60 * 60
+
+
+class DataError(Exception):
+    """새로 받지도 못했고 저장본도 없을 때 쓰는 오류."""
+
+
+class PartialDataError(ValueError):
+    """받은 데이터 항목 수가 저장본의 절반 미만 (서버 장애로 일부만 온 것으로 보고 받지 않음)."""
+
+
+# ---------- 저장 파일 다루기 ----------
+
+def _cache_path(name: str) -> Path:
+    return CACHE_DIR / f"{GAME_MODE}_{name}.json"
+
+
+def _write_json(path: Path, value) -> None:
+    """임시 파일에 먼저 쓰고 바꿔치기 → 쓰는 도중 꺼져도 기존 파일이 안 깨짐"""
+    CACHE_DIR.mkdir(parents=True, exist_ok=True)
+    temp = None
+    try:
+        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent,
+                                         prefix=path.name + ".", suffix=".tmp", delete=False) as stream:
+            temp = Path(stream.name)
+            json.dump(value, stream, ensure_ascii=False, separators=(",", ":"))
+        for attempt in range(5):
+            try:
+                temp.replace(path)
+                return
+            except PermissionError:
+                # Windows: 백신·다른 읽기의 잠깐 잠금. 원본을 지우지 않고 바꿔치기만 다시 해 봄
+                if attempt == 4:
+                    raise
+                time.sleep(0.2)
+    finally:
+        if temp is not None:
+            try:
+                temp.unlink(missing_ok=True)
+            except OSError:
+                pass
+
+
+def _compact(name: str, data):
+    """쓰는 칸만 남긴다 (모양은 dev 그대로: 다른 곳에서 dev 칸 이름으로 읽을 수 있게)"""
+    if name == "items":
+        items = {
+            item_id: {key: item[key] for key in KEEP_ITEM_FIELDS if key in item}
+            for item_id, item in data["items"].items()
+            if isinstance(item, dict) and KEEP_TYPES & set(item.get("types") or ())
+        }
+        flea = data.get("fleaMarket") if isinstance(data.get("fleaMarket"), dict) else {}
+        return {
+            "items": items,
+            "itemCategories": data.get("itemCategories") or {},
+            "fleaMarket": {key: flea.get(key) for key in ("minPlayerLevel", "enabled")},
+        }
+    kind, _, lang = name.partition("_")
+    suffixes = KEEP_NAME_SUFFIXES.get(kind)
+    if lang and suffixes:
+        return {key: value for key, value in data.items() if key.endswith(suffixes)}
+    return data
+
+
+def _validate(name: str, data) -> None:
+    """모양이 맞는지. 빈 데이터도 실패로 본다 (서버 장애 때 빈 응답이 좋은 저장본을 덮지 않게)"""
+    bad = ValueError(i18n.t("data.notSaved", name=name))
+    if not isinstance(data, dict) or not data:
+        raise bad
+    if name == "items":
+        entries = data.get("items")
+    elif name == "traders":
+        entries = data
+    else:  # 번역: "<id> Name" → 글자 (없으면 null)
+        if not all(value is None or isinstance(value, str) for value in data.values()):
+            raise bad
+        return
+    if not isinstance(entries, dict) or not entries or not all(isinstance(v, dict) for v in entries.values()):
+        raise bad
+
+
+def _entry_count(name: str, data) -> int:
+    """비교할 항목 수 (저장 모양 기준): items 는 아이템 수, 나머지는 사전 크기"""
+    entries = data.get("items") if name == "items" else data
+    return len(entries) if isinstance(entries, dict) else 0
+
+
+def _check_not_partial(name: str, compact) -> None:
+    """저장본이 있으면 새 항목 수가 절반 미만일 때 거절 (첫 실행이면 검사 안 함)"""
+    try:
+        saved = _read_saved(name)
+    except DataError:
+        return
+    if _entry_count(name, compact) * 2 < _entry_count(name, saved):
+        raise PartialDataError(i18n.t("data.notSaved", name=name))
+
+
+def _read_meta() -> dict:
+    """{"files": {이름: {"etag": ...}}, "checked_at": 시각, "retry_wait": 초, "next_try": 시각}
+    파일이 없거나 망가져도 오류 없이 빈 값으로"""
+    try:
+        meta = json.loads(META_FILE.read_text(encoding="utf-8"))
+    except (ValueError, OSError):
+        meta = {}
+    if not isinstance(meta, dict):
+        meta = {}
+    # 옛 저장 모양이면 ETag 를 버리고 한 시간 안이어도 바로 확인 (stale). 확인 시각은 안내 문장용으로 남김
+    meta["stale"] = meta.get("version") != CACHE_VERSION
+    files = None if meta["stale"] else meta.get("files")
+    meta["version"] = CACHE_VERSION
+    meta["files"] = {
+        name: {"etag": entry.get("etag") if isinstance(entry.get("etag"), str) else None}
+        for name, entry in (files.items() if isinstance(files, dict) else [])
+        if isinstance(entry, dict)
+    }
+    for key in ("checked_at", "retry_wait", "next_try"):
+        value = meta.get(key)
+        # 범위를 먼저 봄: 아주 큰 정수는 isfinite 가 소수로 바꾸다 OverflowError 를 냄
+        if type(value) not in (int, float) or not 0 <= value <= 253402300799 or not math.isfinite(value):
+            value = 0
+        meta[key] = value
+    # PC 시계가 뒤로 바뀌어도 미래 시각 때문에 계속 확인을 건너뛰지 않게
+    now = time.time()
+    if meta["checked_at"] > now:
+        meta["checked_at"] = 0
+    if meta["next_try"] > now + RETRY_MAX_SECONDS:
+        meta["next_try"] = 0
+    return meta
+
+
+def _meta_to_save(meta: dict) -> dict:
+    """저장할 메타. 옛 모양 저장본을 아직 못 바꿨으면(stale) 버전을 비워 둠 → 다음에도 다시 확인"""
+    saved = {key: value for key, value in meta.items() if key != "stale"}
+    saved["version"] = None if meta.get("stale") else CACHE_VERSION
+    return saved
+
+
+def _time_text(when: float) -> str:
+    try:
+        return time.strftime("%Y-%m-%d %H:%M", time.localtime(when))
+    except (OSError, OverflowError, ValueError):
+        return time.strftime("%Y-%m-%d %H:%M", time.localtime(0))
+
+
+# ---------- 확인하고 받아오기 ----------
+
+def _fetch_if_changed(name: str, etag: str | None):
+    """바뀌었으면 (줄인 새 데이터, 새 ETag), 안 바뀌었으면 (None, 기존 ETag)"""
+    headers = {"If-None-Match": etag} if etag else {}
+    with requests.get(f"{BASE_URL}/{GAME_MODE}/{name}", headers=headers, timeout=TIMEOUT_SECONDS) as response:
+        if response.status_code == 304:
+            if not etag:
+                raise ValueError(i18n.t("data.notSaved", name=name))
+            return None, etag
+        response.raise_for_status()
+        data = response.json()
+        data = data.get("data") if isinstance(data, dict) else None
+        _validate(name, data)
+        compact = _compact(name, data)
+        _validate(name, compact)  # 줄인 뒤에도 비면(dev 칸 이름이 바뀐 경우 등) 받지 않음
+        return compact, response.headers.get("ETag")
+
+
+def _error_summary(error: Exception) -> str:
+    """화면에 보일 실패 이유: 오류 종류 + HTTP 번호만 (원문에는 경로·프록시 주소가 섞일 수 있음)"""
+    status = getattr(getattr(error, "response", None), "status_code", None)
+    name = type(error).__name__
+    return f"{name} {status}" if isinstance(status, int) else name
+
+
+_update_lock = threading.Lock()
+_last_error: str | None = None   # 마지막 실패 이유 (성공하면 None)
+_retry_after = 0.0               # 실행 중 다시 시도할 시각 (monotonic: PC 시계를 바꿔도 영향 없음)
+_updating = False
+_finished_at = 0.0               # 마지막 받기 시도가 끝난 시각 (monotonic). 기다리던 요청이 결과를 같이 씀
+_revision = 0                   # 데이터가 바뀔 때마다 1씩 (화면이 다시 읽을지 판단)
+_loaded: dict = {}               # 파일 이름 → ((수정 시각, 크기), 내용). 같은 파일을 여러 번 읽지 않게
+
+
+def revision() -> int:
+    return _revision
+
+
+def is_updating() -> bool:
+    return _updating
+
+
+def update_failed() -> bool:
+    return _last_error is not None
+
+
+def _all_saved() -> bool:
+    return all(_usable(name) for name in DATA_FILES)
+
+
+def _usable(name: str) -> bool:
+    try:
+        _read_saved(name)
+        return True
+    except DataError:
+        return False
+
+
+def status() -> dict:
+    """화면 아래 줄용 상태: 안내 문장·받는 중인지·실패했는지·마지막 확인 시각"""
+    meta = _read_meta()
+    return {"message": data_message(), "updating": _updating, "failed": update_failed(),
+            "checked_at": meta["checked_at"] or None}
+
+
+def data_message() -> str:
+    meta = _read_meta()
+    if _updating:
+        return i18n.t("data.updating")
+    if not _all_saved():
+        return i18n.t("data.noData", error=_last_error or i18n.t("common.unknownError"))
+    if _last_error:
+        return i18n.t("data.checkFailed", error=_last_error, time=_time_text(meta["checked_at"]))
+    if time.time() < meta["next_try"]:
+        minutes = int((meta["next_try"] - time.time()) // 60) + 1
+        return i18n.t("data.retryLater", minutes=minutes, time=_time_text(meta["checked_at"]))
+    return i18n.t("data.usingSaved", time=_time_text(meta["checked_at"]))
+
+
+def update_all(force: bool = False) -> str:
+    """필요하면 받는다 (끝날 때까지 기다림). force=True 는 '다시 받기' 버튼: 시간 간격·실패 대기를 무시
+
+    - 다른 곳에서 이미 받는 중이면 끝나길 기다렸다가 그 결과를 같이 씀 (다시 받지 않음)
+    - 저장본이 하나도 없고 받기도 실패하면 DataError
+    """
+    asked_at = time.monotonic()
+    with _update_lock:
+        if _finished_at > asked_at:
+            # 기다리는 동안 다른 요청이 막 확인을 끝냄 → 같은 결과를 씀 ('다시 받기'를 여러 번 눌러도 한 번만)
+            return _result_message()
+        meta = _read_meta()
+        if not force:
+            # 이번 실행에서 실패한 뒤 기다리는 중이면 건너뜀 (저장본이 없어도: 화면이 여러 번 불러도 서버를 두드리지 않게).
+            # 첫 시도는 파일의 next_try 를 따르지 않음 (인터넷을 고치고 다시 켰을 때 최대 60분 기다리지 않게)
+            if _retry_after and time.monotonic() < _retry_after:
+                return _result_message()
+            if not meta["stale"] and _all_saved() and 0 <= time.time() - meta["checked_at"] < CHECK_HOURS * 3600:
+                return data_message()
+        return _update(meta)
+
+
+def _result_message() -> str:
+    """받기를 새로 하지 않을 때의 안내. 저장본이 없으면 load() 가 알 수 있게 DataError"""
+    if not _all_saved():
+        raise DataError(i18n.t("data.noData", error=_last_error or i18n.t("common.unknownError")))
+    return data_message()
+
+
+def update_in_background() -> None:
+    """프로그램을 켤 때: 화면을 막지 않고 뒤에서 확인"""
+    threading.Thread(target=_quiet_update, name="tarkov-data", daemon=True).start()
+
+
+def _quiet_update() -> None:
+    try:
+        update_all()
+    except Exception:
+        pass  # 실패 이유·재시도 시각은 _update 가 남김 → 화면이 status() 로 안내
+
+
+def _update(meta: dict) -> str:
+    global _last_error, _retry_after, _updating, _revision, _finished_at
+    _updating = True
+    try:
+        results = {}
+        for name in DATA_FILES:
+            # 저장본이 망가졌으면 옛 ETag 를 보내지 않음 (304 를 받고 망가진 파일을 계속 쓰지 않게)
+            etag = meta["files"].get(name, {}).get("etag") if _usable(name) else None
+            results[name] = _fetch_if_changed(name, etag)
+            if results[name][0] is not None:
+                # 일부만 온 데이터는 아무 파일도 쓰기 전에 실패 처리 → 옛 저장본·ETag·확인 시각 그대로
+                _check_not_partial(name, results[name][0])
+        changed = []
+        for name, (data, etag) in results.items():
+            if data is not None:
+                _write_json(_cache_path(name), data)
+                _loaded.pop(name, None)
+                changed.append(name)
+            meta["files"][name] = {"etag": etag}
+        # 마지막 확인 시각은 본문과 메타를 모두 저장했을 때만 갱신
+        _write_json(META_FILE, _meta_to_save({**meta, "checked_at": time.time(), "retry_wait": 0, "next_try": 0,
+                                               "stale": False}))
+        _last_error = None
+        _retry_after = 0.0
+        if changed:
+            _revision += 1
+        return i18n.t("data.updated", names=", ".join(changed)) if changed else i18n.t("data.upToDate")
+    except Exception as error:  # 인터넷 끊김, 서버 장애, 이상한 데이터 등
+        _updating = False  # 아래 안내 문장이 '받는 중'으로 나오지 않게 먼저 내림
+        _last_error = _error_summary(error)
+        meta["retry_wait"] = min(max(meta["retry_wait"] * 2, RETRY_START_SECONDS), RETRY_MAX_SECONDS)
+        meta["next_try"] = time.time() + meta["retry_wait"]
+        _retry_after = time.monotonic() + meta["retry_wait"]
+        try:
+            _write_json(META_FILE, _meta_to_save(meta))
+        except Exception:
+            pass  # 쓰기 금지·잠금이어도 기존 저장본은 계속 씀
+        if _all_saved():
+            return data_message()
+        raise DataError(i18n.t("data.noData", error=_last_error)) from error
+    finally:
+        _updating = False
+        _finished_at = time.monotonic()
+
+
+# ---------- 읽기 ----------
+
+def load(name: str):
+    """저장본 읽기. 없으면 받아 본 뒤 다시 읽음 (그래도 없으면 DataError)"""
+    try:
+        return _read_saved(name)
+    except DataError:
+        update_all()
+        return _read_saved(name)
+
+
+def _read_saved(name: str):
+    path = _cache_path(name)
+    for attempt in range(3):
+        try:
+            stat = path.stat()
+            stamp = (stat.st_mtime_ns, stat.st_size)
+            hit = _loaded.get(name)
+            if hit and hit[0] == stamp:
+                return hit[1]
+            data = json.loads(path.read_text(encoding="utf-8"))
+            _validate(name, data)
+            _loaded[name] = (stamp, data)
+            return data
+        except PermissionError as error:
+            hit = _loaded.get(name)
+            if hit:
+                return hit[1]  # 백신의 잠깐 잠금 동안은 이미 읽어 둔 내용
+            if attempt == 2:
+                raise DataError(i18n.t("data.notSaved", name=name)) from error
+            time.sleep(0.2)  # Windows: 막 새 파일로 바꾸는 중이면 잠깐 못 읽음
+        except (ValueError, OSError) as error:
+            raise DataError(i18n.t("data.notSaved", name=name)) from error
+    raise DataError(i18n.t("data.notSaved", name=name))
+
+
+class Translator:
+    """'<id> Name' 같은 번역 키를 고른 언어로. 그 언어에 없으면 영어, 영어도 없으면 키 그대로
+    (아이템·상인·퀘스트 이름은 dev 에 나오는 그대로: 우리가 번역하지 않음)"""
+
+    def __init__(self, kind: str, lang: str | None = None):
+        self.lang = lang if lang in i18n.LANGS else i18n.current_lang()
+        self.main = load(f"{kind}_{self.lang}")
+        self.en = load(f"{kind}_en")
+
+    def __call__(self, key: str) -> str:
+        return self.main.get(key) or self.en.get(key) or key
+
+
+# 직접 실행하면 받아 보고 개수를 보여 줌 (개발용)
+if __name__ == "__main__":
+    import sys
+
+    try:
+        print(update_all(force="--force" in sys.argv))  # i18n-ok: 개발용 콘솔
+    except DataError as error:
+        print(f"[!] {error}")  # i18n-ok: 개발용 콘솔
+        raise SystemExit(1)
+    items = load("items")["items"]
+    guns = [i for i in items.values() if "gun" in i["types"]]
+    names = Translator("items")
+    print(f"items {len(items)} / guns {len(guns)} / e.g. {names(guns[0]['name'])}")  # i18n-ok: 개발용 콘솔
+    for name in DATA_FILES:
+        print(f"  {_cache_path(name).name}: {_cache_path(name).stat().st_size // 1024} KB")  # i18n-ok: 개발용 콘솔
