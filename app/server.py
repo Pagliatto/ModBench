@@ -6,9 +6,9 @@
 실행: python -m app.server [--open] [--port 번호]
 """
 
-from flask import Flask, abort, jsonify, render_template, request
+from flask import Flask, abort, jsonify, render_template, request, url_for
 
-from app import catalog, i18n, settings, tarkov_api
+from app import catalog, i18n, paths, settings, tarkov_api
 
 HOST = "127.0.0.1"  # 이 PC 에서만 열림
 PORT = 8775
@@ -19,6 +19,19 @@ app = Flask(__name__)
 app.config["SEND_FILE_MAX_AGE_DEFAULT"] = 0
 
 LOCAL_HOSTS = ("127.0.0.1", "localhost")
+
+
+@app.context_processor
+def static_versions():
+    """화면 파일 주소 끝에 ?v=<바뀐 시각> 을 붙임 → 파일이 바뀌면 주소가 달라져 브라우저가 옛 저장본을 못 씀
+    (프로그램 창 WebView2 도 화면 파일을 저장해 두기 때문, 업데이트 뒤 옛 화면 방지)"""
+    def static_url(filename: str) -> str:
+        try:
+            version = int((paths.APP_DIR / "static" / filename).stat().st_mtime)
+        except OSError:
+            version = 0
+        return url_for("static", filename=filename, v=version)
+    return {"static_url": static_url}
 
 
 @app.before_request

@@ -245,13 +245,13 @@ function renderStats(preview) {
   }));
   // 크게 안 바뀌는 수치는 따로 한 줄 (무게는 바뀌는 만큼 표시)
   const info = el("div", "g-info");
-  const w = el("span", "g-chip");
+  const w = el("span", "g-chip w");
   w.append(t("build.weight") + " ", el("b", "", target.weight + "kg"));
   const wd = Math.round((target.weight - (preview ? now.weight : base.weight)) * 1000) / 1000;
   if (wd) w.append(el("span", (wd < 0 ? "up" : "down") + " g-base", signedNum(wd, 3)));
   const fr = el("span", "g-chip");
   fr.append(t("build.fireRate") + " ", el("b", "", target.fireRate == null ? "—" : t("build.rpm", { n: target.fireRate })));
-  const cap = el("span", "g-chip");
+  const cap = el("span", "g-chip cap");
   cap.append(t("build.capacity") + " ", el("b", "", target.capacity == null ? "—" : String(target.capacity)));
   info.append(w, fr, cap);
   $("bInfo").replaceChildren(info);
