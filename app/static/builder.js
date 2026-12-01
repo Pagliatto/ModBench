@@ -6,6 +6,7 @@ const builder = {
   data: null,      // /api/gun/<id> 응답
   gunId: null,
   saved: null,     // 저장한 조립을 열었으면 {id, name} (builds.js, [저장]이 그 조립을 고침)
+  locks: new Set(),  // 추천이 바꾸지 않을 자리 경로 (자리 줄의 자물쇠, recommend.js)
   build: {},       // 경로 → 부품 id
   base: null,      // 기본 조립의 수치 (비교 기준)
   selPath: null,   // 고른 자리 경로
@@ -23,6 +24,7 @@ async function openBuilder(gunId) {
   builder.gunId = gunId;
   builder.data = null;
   builder.selPath = null;
+  builder.locks = new Set();
   builder.pickSearch = "";
   $("bTitle").textContent = "";
   $("bBody").hidden = true;
@@ -414,11 +416,59 @@ function renderTree() {
     } else {
       row.append(el("span", "b-name muted", t("tree.empty", { n: r.slot.allowed.length })));
     }
+    row.append(lockButton(r));
+    if (builder.locks.has(r.path)) row.classList.add("locked");
     const pick = () => { builder.selPath = r.path; builder.pickSearch = ""; renderTree(); renderPick(); };
     row.onclick = pick;
     row.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(); } };
     return row;
   }), el("p", "note", t("build.requiredNote")));
+}
+
+// 자리 고정 (추천이 바꾸지 않음, 사용자 2026-12-01: 원하는 부품을 넣은 채로 나머지만 최고로).
+// 고정은 '그 자리에 지금 있는 것'(부품 또는 빈 자리)을 지킴 → 고정한 뒤 부품을 바꿔도 바뀐 것을 지킴
+function lockButton(r) {
+  const on = builder.locks.has(r.path);
+  const b = el("button", "lock-btn" + (on ? " on" : ""));
+  b.type = "button";
+  b.title = t(on ? "rec.lockOff" : "rec.lockOn");
+  b.setAttribute("aria-label", b.title);
+  b.setAttribute("aria-pressed", String(on));
+  b.append(lockIcon(on));
+  b.onclick = (e) => {
+    e.stopPropagation(); // 줄(자리 고르기)로 넘어가지 않게
+    if (on) builder.locks.delete(r.path);
+    else builder.locks.add(r.path);
+    renderTree();
+  };
+  b.onkeydown = (e) => e.stopPropagation();
+  return b;
+}
+
+function lockIcon(closed) {
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("viewBox", "0 0 16 16");
+  svg.setAttribute("width", "14");
+  svg.setAttribute("height", "14");
+  svg.setAttribute("aria-hidden", "true");
+  const body = document.createElementNS(ns, "rect");
+  body.setAttribute("x", "3"); body.setAttribute("y", "7"); body.setAttribute("width", "10"); body.setAttribute("height", "7");
+  body.setAttribute("rx", "1.5"); body.setAttribute("fill", closed ? "currentColor" : "none");
+  body.setAttribute("stroke", "currentColor"); body.setAttribute("stroke-width", "1.5");
+  const shackle = document.createElementNS(ns, "path");
+  shackle.setAttribute("d", closed ? "M5.5 7V5a2.5 2.5 0 0 1 5 0v2" : "M5.5 7V5a2.5 2.5 0 0 1 4.8-1");
+  shackle.setAttribute("fill", "none"); shackle.setAttribute("stroke", "currentColor");
+  shackle.setAttribute("stroke-width", "1.5"); shackle.setAttribute("stroke-linecap", "round");
+  svg.append(body, shackle);
+  return svg;
+}
+
+// 추천에 보낼 고정: 지금 나무에 있는 자리만 {경로: 부품 id 또는 null}
+function lockedSlots() {
+  const out = {};
+  for (const r of treeRows(builder.build)) if (builder.locks.has(r.path)) out[r.path] = r.partId || null;
+  return out;
 }
 
 function renderPick() {

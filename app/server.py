@@ -15,7 +15,7 @@ import time
 from flask import Flask, abort, g, jsonify, render_template, request, url_for
 from werkzeug.exceptions import HTTPException
 
-from app import alerts, catalog, i18n, paths, report_log, settings, tarkov_api
+from app import alerts, catalog, i18n, paths, recommend, report_log, settings, tarkov_api
 from app.version import VERSION
 
 HOST = "127.0.0.1"  # 이 PC 에서만 열림
@@ -261,6 +261,57 @@ def api_settings():
             if tid in trader_max and isinstance(lv, int) and not isinstance(lv, bool) and 1 <= lv <= trader_max[tid]
         }
     return jsonify(_levels_view(settings.update(changes)))
+
+
+def _recommend_input(body: dict):
+    """추천 요청 확인: 총 id, 고정 {경로: 부품 id 또는 null}, 지금 살 수 있는 것만. 틀리면 400"""
+    gun_id, locks, only = body.get("gun"), body.get("locks", {}), body.get("onlyBuyable", True)
+    if not (isinstance(gun_id, str) and 0 < len(gun_id) <= 64 and isinstance(locks, dict) and len(locks) <= 300
+            and isinstance(only, bool)):
+        abort(400)
+    for path, pid in locks.items():
+        if not (isinstance(path, str) and len(path) <= 2000 and (pid is None or (isinstance(pid, str) and len(pid) <= 64))):
+            abort(400)
+    detail = catalog.gun_detail(gun_id, _page_lang())
+    if detail is None:
+        abort(404)
+    return detail, locks, only
+
+
+def _current_input(body: dict):
+    """지금 조립 {경로: 부품 id} (고정한 자리의 위 부품 고정·첫 답용). 없으면 None, 모양이 틀리면 400"""
+    current = body.get("current")
+    if current is not None and not (isinstance(current, dict) and len(current) <= 300
+                                    and all(isinstance(k, str) and len(k) <= 2000 and isinstance(v, str) and len(v) <= 64
+                                            for k, v in current.items())):
+        abort(400)
+    return current
+
+
+def _number(value, low, high):
+    """추천 조건 숫자 (없으면 None). 숫자가 아니거나 범위 밖이면 400"""
+    if value is None:
+        return None
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not (low <= value <= high):
+        abort(400)
+    return value
+
+
+@app.post("/api/recommend/range")
+def api_recommend_range():
+    """추천 창 막대의 범위: 만들 수 있는 (에르고, 수직 반동) 끝선 (같이 못 쓰는 부품은 안 따진 빠른 범위)"""
+    body = _json_body()
+    detail, locks, only = _recommend_input(body)
+    return jsonify({"front": recommend.front_2d(detail, locks, only, _current_input(body))})
+
+
+@app.post("/api/recommend")
+def api_recommend():
+    """조건 맞춤 추천 (design.md 2-11): 에르고 최소·수직 반동 최대(·예산) → 후보 3개 (가장 싼·반동 낮은·에르고 높은)"""
+    body = _json_body()
+    detail, locks, only = _recommend_input(body)
+    return jsonify(recommend.recommend(detail, _number(body.get("ergoMin"), -1000, 1000), _number(body.get("recoilMax"), 0, 100000),
+                                       _number(body.get("budget"), 0, 10 ** 10), locks, only, _current_input(body)))
 
 
 @app.post("/api/mode")
