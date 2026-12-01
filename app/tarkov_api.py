@@ -14,11 +14,17 @@
 - pve_items_ko/en : 아이템·종류 이름 (Name·ShortName 만)
 - pve_traders(+_ko/en) : 상인 레벨 조건·이름
 - pve_tasks_ko/en : 퀘스트 이름 (퀘스트로 풀리는 부품 표시용, name 만)
+- pve_barters     : 상인 교환 목록 {"barters": [...]} (dev 는 목록 그대로 줌 → 사전으로 감쌈)
+- pve_crafts      : 은신처 제작 {"crafts": [...]} (만드는 것·시설·레벨)
+- pve_tasks       : 퀘스트 보상 아이템만 {"tasks": {id: {name, trader, rewards}}} (원본은 커서 줄임)
+- pve_hideout(+_ko/en) : 은신처 시설 이름 (제작 표시용)
+- pve_maps_ko/en  : 보스·세력·맵 이름 (인레이드 표시용, 설명 글은 뺌)
 - _meta.json      : 파일별 ETag(버전 표시)와 마지막 확인 시각
 """
 
 import json
 import math
+import re
 import tempfile
 import threading
 import time
@@ -35,14 +41,21 @@ META_FILE = CACHE_DIR / "_meta.json"
 CHECK_HOURS = 1  # 이 시간마다 바뀐 게 있는지 확인
 # 저장 모양 번호: 남기는 칸(KEEP_ITEM_FIELDS 등)을 바꾸면 1 올림 → 옛 저장본은 ETag 없이 한 번 새로 받음
 # (안 올리면 서버는 '그대로예요(304)'라고 해서 새 칸이 영영 안 들어옴)
-CACHE_VERSION = 2
+CACHE_VERSION = 5  # 3: maxPlayerLevel / 4: barters / 5: crafts·tasks·hideout·maps 이름·questItems
 TIMEOUT_SECONDS = 60
 
 DATA_FILES = [
     "items", "items_ko", "items_en",
     "traders", "traders_ko", "traders_en",
     "tasks_ko", "tasks_en",
+    "barters",  # 상인 교환 (물물교환). 돈으로 못 사는 총·부품도 교환으로 나오는 경우가 많음
+    "crafts", "tasks", "hideout", "hideout_ko", "hideout_en", "maps_ko", "maps_en",  # 다른 구하는 법(제작·퀘스트 보상·인레이드)
 ]
+# 없어도 화면은 열리는 파일 (예: 예전 버전에서 넘어와 아직 못 받았고 인터넷도 없을 때). 받기는 똑같이 시도함
+OPTIONAL_FILES = {"barters", "crafts", "tasks", "hideout", "hideout_ko", "hideout_en", "maps_ko", "maps_en"}
+LIST_FILES = {"barters", "crafts"}  # dev 가 목록으로 주는 파일 → {"이름": 목록} 으로 감싸 저장
+KEEP_CRAFT_FIELDS = ("station", "level", "productItem", "requiredItems")
+KEEP_BARTER_FIELDS = ("trader", "minTraderLevel", "taskUnlock", "requiredItems", "offeredItem", "buyLimit")
 
 # items 에서 남길 것: 이 종류(types)가 하나라도 있는 아이템, 그리고 아래 칸만
 KEEP_TYPES = {"gun", "mods", "preset"}
@@ -55,7 +68,7 @@ KEEP_ITEM_FIELDS = (
     "buyFromTrader", "minLevelForFlea", "containsItems",
     "iconLink", "gridImageLink", "baseImageLink", "image512pxLink", "wikiLink",
 )
-KEEP_NAME_SUFFIXES = {"items": (" Name", " ShortName"), "tasks": (" name",), "traders": None}  # None = 다 남김
+KEEP_NAME_SUFFIXES = {"items": (" Name", " ShortName"), "tasks": (" name",), "traders": None, "hideout": None}  # None = 다 남김
 
 RETRY_START_SECONDS = 60
 RETRY_MAX_SECONDS = 60 * 60
@@ -114,7 +127,26 @@ def _compact(name: str, data):
             "items": items,
             "itemCategories": data.get("itemCategories") or {},
             "fleaMarket": {key: flea.get(key) for key in ("minPlayerLevel", "enabled")},
+            # 캐릭터 최고 레벨 (레벨 입력 칸의 끝). 경험치 표 길이 = 레벨 수
+            "maxPlayerLevel": len(data.get("playerLevels") or []) or None,
+            # 퀘스트 아이템 id: 이것을 내야 하는 교환은 끝난 이벤트 교환 (design.md 2-3, 할로윈 2026 백신 등)
+            "questItems": sorted(_quest_item_ids(data)),
         }
+    if name in LIST_FILES:
+        fields = KEEP_BARTER_FIELDS if name == "barters" else KEEP_CRAFT_FIELDS
+        return {name: [{key: row[key] for key in fields if key in row} for row in data if isinstance(row, dict)]}
+    if name == "tasks":
+        return {"tasks": {
+            task_id: {"name": task.get("name"), "trader": task.get("trader"),
+                      "rewards": [{"item": r.get("item"), "count": r.get("count", 1)}
+                                  for r in ((task.get("finishRewards") or {}).get("items") or ()) if isinstance(r, dict)]}
+            for task_id, task in (data.get("tasks") or {}).items() if isinstance(task, dict)
+        }}
+    if name == "hideout":
+        return {station_id: {"name": st.get("name"), "normalizedName": st.get("normalizedName")}
+                for station_id, st in data.items() if isinstance(st, dict)}
+    if name in ("maps_ko", "maps_en"):
+        return {key: value for key, value in data.items() if not key.endswith("Description")}
     kind, _, lang = name.partition("_")
     suffixes = KEEP_NAME_SUFFIXES.get(kind)
     if lang and suffixes:
@@ -122,14 +154,27 @@ def _compact(name: str, data):
     return data
 
 
+def _quest_item_ids(data: dict) -> set:
+    """dev 종류 나무에서 normalizedName 이 quest-item 인 종류에 든 아이템"""
+    categories = data.get("itemCategories") or {}
+    quest_cats = {cid for cid, c in categories.items() if isinstance(c, dict) and c.get("normalizedName") == "quest-item"}
+    return {iid for iid, item in (data.get("items") or {}).items()
+            if isinstance(item, dict) and quest_cats & set(item.get("categories") or ())}
+
+
 def _validate(name: str, data) -> None:
     """모양이 맞는지. 빈 데이터도 실패로 본다 (서버 장애 때 빈 응답이 좋은 저장본을 덮지 않게)"""
     bad = ValueError(i18n.t("data.notSaved", name=name))
+    if name in LIST_FILES:  # 받은 그대로는 목록, 저장 모양은 {"이름": 목록}
+        entries = data.get(name) if isinstance(data, dict) else data
+        if not isinstance(entries, list) or not entries or not all(isinstance(v, dict) for v in entries):
+            raise bad
+        return
     if not isinstance(data, dict) or not data:
         raise bad
-    if name == "items":
-        entries = data.get("items")
-    elif name == "traders":
+    if name in ("items", "tasks"):
+        entries = data.get(name)
+    elif name in ("traders", "hideout"):
         entries = data
     else:  # 번역: "<id> Name" → 글자 (없으면 null)
         if not all(value is None or isinstance(value, str) for value in data.values()):
@@ -141,8 +186,8 @@ def _validate(name: str, data) -> None:
 
 def _entry_count(name: str, data) -> int:
     """비교할 항목 수 (저장 모양 기준): items 는 아이템 수, 나머지는 사전 크기"""
-    entries = data.get("items") if name == "items" else data
-    return len(entries) if isinstance(entries, dict) else 0
+    entries = data.get(name) if name in ("items", "tasks") or name in LIST_FILES else data
+    return len(entries) if isinstance(entries, (dict, list)) else 0
 
 
 def _check_not_partial(name: str, compact) -> None:
@@ -250,7 +295,8 @@ def update_failed() -> bool:
 
 
 def _all_saved() -> bool:
-    return all(_usable(name) for name in DATA_FILES)
+    """꼭 있어야 하는 파일이 다 있는지 (교환처럼 없어도 화면을 열 수 있는 파일은 빼고)"""
+    return all(_usable(name) for name in DATA_FILES if name not in OPTIONAL_FILES)
 
 
 def _usable(name: str) -> bool:
@@ -261,25 +307,25 @@ def _usable(name: str) -> bool:
         return False
 
 
-def status() -> dict:
-    """화면 아래 줄용 상태: 안내 문장·받는 중인지·실패했는지·마지막 확인 시각"""
+def status(lang: str | None = None) -> dict:
+    """화면 아래 줄용 상태: 안내 문장(화면 언어)·받는 중인지·실패했는지·마지막 확인 시각"""
     meta = _read_meta()
-    return {"message": data_message(), "updating": _updating, "failed": update_failed(),
-            "checked_at": meta["checked_at"] or None}
+    return {"message": data_message(lang), "updating": _updating, "failed": update_failed(),
+            "checked_at": meta["checked_at"] or None, "revision": _revision}
 
 
-def data_message() -> str:
+def data_message(lang: str | None = None) -> str:
     meta = _read_meta()
     if _updating:
-        return i18n.t("data.updating")
+        return i18n.t("data.updating", lang)
     if not _all_saved():
-        return i18n.t("data.noData", error=_last_error or i18n.t("common.unknownError"))
+        return i18n.t("data.noData", lang, error=_last_error or i18n.t("common.unknownError", lang))
     if _last_error:
-        return i18n.t("data.checkFailed", error=_last_error, time=_time_text(meta["checked_at"]))
+        return i18n.t("data.checkFailed", lang, error=_last_error, time=_time_text(meta["checked_at"]))
     if time.time() < meta["next_try"]:
         minutes = int((meta["next_try"] - time.time()) // 60) + 1
-        return i18n.t("data.retryLater", minutes=minutes, time=_time_text(meta["checked_at"]))
-    return i18n.t("data.usingSaved", time=_time_text(meta["checked_at"]))
+        return i18n.t("data.retryLater", lang, minutes=minutes, time=_time_text(meta["checked_at"]))
+    return i18n.t("data.usingSaved", lang, time=_time_text(meta["checked_at"]))
 
 
 def update_all(force: bool = False) -> str:
@@ -299,7 +345,9 @@ def update_all(force: bool = False) -> str:
             # 첫 시도는 파일의 next_try 를 따르지 않음 (인터넷을 고치고 다시 켰을 때 최대 60분 기다리지 않게)
             if _retry_after and time.monotonic() < _retry_after:
                 return _result_message()
-            if not meta["stale"] and _all_saved() and 0 <= time.time() - meta["checked_at"] < CHECK_HOURS * 3600:
+            # 한 시간 안에 확인했어도 빠진 파일(교환 등 없어도 되는 파일 포함)이 있으면 받으러 감
+            if (not meta["stale"] and all(_usable(name) for name in DATA_FILES)
+                    and 0 <= time.time() - meta["checked_at"] < CHECK_HOURS * 3600):
                 return data_message()
         return _update(meta)
 
@@ -327,14 +375,21 @@ def _update(meta: dict) -> str:
     global _last_error, _retry_after, _updating, _revision, _finished_at
     _updating = True
     try:
-        results = {}
+        results, optional_failed = {}, []
         for name in DATA_FILES:
             # 저장본이 망가졌으면 옛 ETag 를 보내지 않음 (304 를 받고 망가진 파일을 계속 쓰지 않게)
             etag = meta["files"].get(name, {}).get("etag") if _usable(name) else None
-            results[name] = _fetch_if_changed(name, etag)
-            if results[name][0] is not None:
-                # 일부만 온 데이터는 아무 파일도 쓰기 전에 실패 처리 → 옛 저장본·ETag·확인 시각 그대로
-                _check_not_partial(name, results[name][0])
+            try:
+                results[name] = _fetch_if_changed(name, etag)
+                if results[name][0] is not None:
+                    # 일부만 온 데이터는 아무 파일도 쓰기 전에 실패 처리 → 옛 저장본·ETag·확인 시각 그대로
+                    _check_not_partial(name, results[name][0])
+            except Exception:
+                if name not in OPTIONAL_FILES:
+                    raise
+                # 없어도 되는 파일만 실패: 그 파일은 옛 저장본(없으면 없음) 그대로 두고 나머지는 저장
+                results[name] = (None, etag)
+                optional_failed.append(name)
         changed = []
         for name, (data, etag) in results.items():
             if data is not None:
@@ -346,7 +401,8 @@ def _update(meta: dict) -> str:
         _write_json(META_FILE, _meta_to_save({**meta, "checked_at": time.time(), "retry_wait": 0, "next_try": 0,
                                                "stale": False}))
         _last_error = None
-        _retry_after = 0.0
+        # 없어도 되는 파일이 실패했으면 조금 뒤에 다시 (화면이 부를 때마다 서버를 두드리지 않게)
+        _retry_after = time.monotonic() + RETRY_START_SECONDS if optional_failed else 0.0
         if changed:
             _revision += 1
         return i18n.t("data.updated", names=", ".join(changed)) if changed else i18n.t("data.upToDate")
@@ -404,17 +460,34 @@ def _read_saved(name: str):
     raise DataError(i18n.t("data.notSaved", name=name))
 
 
+_CONTROL = re.compile("[\x00-\x1f\x7f]")  # 보이지 않는 제어 문자 (줄바꿈·탭 등 포함)
+
+
 class Translator:
     """'<id> Name' 같은 번역 키를 고른 언어로. 그 언어에 없으면 영어, 영어도 없으면 키 그대로
     (아이템·상인·퀘스트 이름은 dev 에 나오는 그대로: 우리가 번역하지 않음)"""
 
     def __init__(self, kind: str, lang: str | None = None):
         self.lang = lang if lang in i18n.LANGS else i18n.current_lang()
-        self.main = load(f"{kind}_{self.lang}")
-        self.en = load(f"{kind}_en")
+        # 한쪽 언어 파일만 없으면 있는 쪽을 씀 (둘 다 없을 때만 DataError)
+        self.main = self._try_load(f"{kind}_{self.lang}")
+        self.en = self.main if self.lang == "en" else self._try_load(f"{kind}_en")
+        if self.main is None and self.en is None:
+            raise DataError(i18n.t("data.notSaved", name=f"{kind}_{self.lang}"))
+        self.main = self.main or {}
+        self.en = self.en or {}
+
+    @staticmethod
+    def _try_load(name: str):
+        try:
+            return load(name)
+        except DataError:
+            return None
 
     def __call__(self, key: str) -> str:
-        return self.main.get(key) or self.en.get(key) or key
+        text = self.main.get(key) or self.en.get(key) or key
+        # dev 이름에 가끔 섞인 보이지 않는 제어 문자(예 백스페이스)만 지움 (글자는 dev 그대로)
+        return _CONTROL.sub("", text) if isinstance(text, str) else key
 
 
 # 직접 실행하면 받아 보고 개수를 보여 줌 (개발용)

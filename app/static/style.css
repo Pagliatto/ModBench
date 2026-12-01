@@ -1,10 +1,129 @@
-/* ModBench 화면 모양 (색은 시제품 docs/notes/proto 와 같음) */
+/* ModBench 화면 모양. 강조색은 로고 민트 #72e4d3
+   층을 나눠 구분이 잘 되게 (2026-12-01 사용자: 전체가 칙칙해 버튼·구간 구분이 안 됨):
+   바닥(가장 어두움) < 구간 카드 < 총 카드·버튼(가장 밝음). 테두리도 한 단계씩 밝게 */
+:root {
+  --bg: #0f1114;        /* 바닥 */
+  --bar: #191d22;       /* 위·아래 줄 */
+  --card: #1a1e23;      /* 구간(최근 본 총·목록) */
+  --tile: #232830;      /* 총 카드 */
+  --tile-hover: #2a3039;
+  --btn: #2b313a;       /* 버튼·칩 */
+  --btn-hover: #353c47;
+  --line: #2e343c;      /* 구간 테두리 */
+  --line-strong: #46505c; /* 버튼·입력 테두리 */
+  --text: #eceff2;
+  --muted: #a3acb6;
+  --mint: #72e4d3;
+  --mint-bg: rgba(114, 228, 211, .14);
+  --gold: #ffd23f;
+}
 * { box-sizing: border-box; }
-body { margin: 0; background: #15171a; color: #e6e6e6; font: 14px/1.45 "Malgun Gothic", sans-serif; }
+html, body { height: 100%; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 "Malgun Gothic", sans-serif;
+       display: flex; flex-direction: column; }
+button, input, select { font: inherit; color: inherit; }
+[hidden] { display: none !important; }
 
-.topbar { display: flex; gap: 16px; align-items: center; padding: 10px 16px; background: #1e2126; border-bottom: 1px solid #2c3036; }
-.topbar h1 { font-size: 16px; margin: 0 auto 0 0; }
+/* 버튼: 글자는 가운데 (규칙) */
+.btn, .chip { background: var(--btn); border: 1px solid var(--line-strong); border-radius: 6px; padding: 4px 12px;
+              cursor: pointer; text-align: center; white-space: nowrap; color: var(--text); }
+.btn:hover, .chip:hover { background: var(--btn-hover); border-color: #5a6572; }
+.btn:disabled { opacity: .5; cursor: default; }
+.chip.on { background: var(--mint-bg); border-color: var(--mint); color: var(--mint); }
+input[type=search], input[type=number], select { background: var(--bg); border: 1px solid var(--line-strong);
+              border-radius: 6px; padding: 4px 8px; }
+input:focus, select:focus { outline: none; border-color: var(--mint); }
+input[type=checkbox] { accent-color: var(--mint); width: 15px; height: 15px; }
 
-main { padding: 12px 16px; max-width: 960px; margin: auto; }
-.card { background: #1e2126; border: 1px solid #2c3036; border-radius: 8px; padding: 12px; }
-.empty-note { color: #889; text-align: center; padding: 40px 12px; }
+/* 위쪽 줄 */
+.topbar { display: flex; gap: 12px; align-items: center; padding: 8px 16px; background: var(--bar);
+          border-bottom: 1px solid var(--line-strong); }
+.brand { display: flex; align-items: center; gap: 8px; text-decoration: none; flex: none; }
+.brand img { width: 30px; height: 30px; }
+.brand .word { font-size: 18px; font-weight: 700; letter-spacing: .2px; }
+.brand .mod { color: var(--mint); } .brand .bench { color: #ecece6; }
+.search { flex: 1; min-width: 0; padding: 6px 12px !important; }
+.levels { position: relative; flex: none; }
+#levelsBtn { border-color: var(--mint); color: var(--mint); background: var(--mint-bg); }
+.panel { position: absolute; right: 0; top: calc(100% + 6px); z-index: 10; width: 300px; background: var(--tile);
+         border: 1px solid var(--line-strong); border-radius: 8px; padding: 12px; box-shadow: 0 8px 24px rgba(0,0,0,.5); }
+.panel .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 8px; }
+.panel input[type=number] { width: 64px; }
+
+/* 본문 */
+main { flex: 1; overflow: auto; padding: 12px 16px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px; }
+.note { color: var(--muted); margin: 6px 0 0; }
+.note.error, .warn { color: #ffb0b0; }
+.recent { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; min-height: 44px;
+          background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 7px 12px; }
+.recent > b { color: var(--mint); margin-right: 4px; }
+.recent .note { margin: 0; }
+.types { display: flex; gap: 6px; flex-wrap: wrap; }
+.tools { display: flex; gap: 16px; align-items: center; margin: 12px 0; padding-top: 12px; border-top: 1px solid var(--line);
+         color: var(--muted); }
+.tools label { display: flex; gap: 6px; align-items: center; }
+.tools .count { margin-left: auto; }
+
+/* 총 카드 목록 */
+.grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.gun { position: relative; display: flex; flex-direction: column; gap: 4px; text-align: left; background: var(--tile);
+       border: 1px solid var(--line-strong); border-radius: 8px; padding: 8px; cursor: pointer; min-width: 0; }
+.gun:hover { background: var(--tile-hover); border-color: var(--mint); }
+.gun:focus-visible { outline: 2px solid var(--mint); outline-offset: 1px; }
+.gun .pic { height: 84px; background: var(--bg); border-radius: 6px; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.gun .pic img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.gun .name { font-size: 13px; line-height: 1.3; height: 2.6em; overflow: hidden; display: -webkit-box;
+             -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.gun .stats { font-size: 12px; color: var(--muted); }
+.badge { font-size: 11px; line-height: 1.45; padding: 2px 7px; border-radius: 10px; align-self: flex-start; max-width: 100%; }
+/* 조건이 길면(퀘스트 이름 등) 줄을 바꿔 다 보이게. 끊기는 곳은 ' / ' 와 상인·퀘스트 묶음 사이 */
+.badge.b-x { border-radius: 8px; }
+.b-t { background: #1d4a32; color: #a3f2bf; } .b-f { background: #4a4120; color: #ffdb73; } .b-x { background: #532a2a; color: #ffb4b4; }
+.b-b { background: #1f3a55; color: #a9d4ff; }  /* 교환 (파랑) */
+.b-n { background: #2f343c; color: #c9d0d8; }  /* 제작·퀘스트 보상·인레이드 (회색) */
+.b-more { background: transparent; border: 1px solid var(--line-strong); color: var(--muted); cursor: help; }
+.badges { display: flex; flex-wrap: wrap; gap: 4px; }
+
+/* 즐겨찾기 별 (그림이라 정확히 가운데) */
+.star { position: absolute; top: 10px; right: 10px; width: 28px; height: 28px; padding: 0; border-radius: 50%;
+        border: 1px solid var(--line-strong); background: rgba(15,17,20,.88); color: #a8b0ba; cursor: pointer;
+        display: flex; align-items: center; justify-content: center; }
+.star:hover { color: var(--gold); border-color: var(--gold); }
+.star.on { color: var(--gold); border-color: var(--gold); }
+.star-icon { width: 16px; height: 16px; display: block; flex: none; }
+.chip.fav { display: inline-flex; align-items: center; justify-content: center; gap: 5px; color: #ffdb73; }
+.chip.fav .star-icon { width: 14px; height: 14px; }
+.chip.fav.on { background: rgba(255, 210, 63, .14); border-color: var(--gold); color: var(--gold); }
+
+/* 조립 화면 (자리만) */
+#build h2 { font-size: 18px; margin: 12px 0 4px; }
+
+/* 아래 데이터 줄 */
+.databar { display: flex; gap: 12px; align-items: center; padding: 6px 16px; background: var(--bar);
+           border-top: 1px solid var(--line-strong); font-size: 12px; color: var(--muted); }
+.databar #dataMsg { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.databar .notice { flex: none; }
+
+/* 구하는 법 팝업 카드 (배지 줄에 마우스). 사용자: 미세하지 않게 → 굵은 선·색 머리줄·줄마다 상자 */
+.route-pop { position: fixed; z-index: 30; width: 350px; max-height: 70vh; overflow: auto; overscroll-behavior: contain;
+             background: #20252c; border: 2px solid var(--mint); border-radius: 10px; padding: 0 0 10px;
+             box-shadow: 0 12px 32px rgba(0,0,0,.65); font-size: 13px; }
+.rp-title { font-size: 14px; font-weight: 700; padding: 10px 12px; background: #2a3039; border-bottom: 2px solid var(--line-strong);
+            border-radius: 8px 8px 0 0; }
+.rp-sec { padding: 0 10px; margin-top: 10px; }
+.rp-sec h4 { margin: 0 0 6px; padding: 5px 8px; font-size: 12px; font-weight: 700; border-radius: 6px;
+             border-left: 5px solid; background: rgba(255,255,255,.06); }
+.rp-sec.now h4 { border-color: #4fd18b; color: #a3f2bf; background: rgba(79,209,139,.14); }
+.rp-sec.locked h4 { border-color: #f07b7b; color: #ffb4b4; background: rgba(240,123,123,.14); }
+.rp-sec.other h4 { border-color: #9aa3ad; color: #d5dbe1; }
+.rp-row { display: flex; flex-direction: column; gap: 4px; margin-bottom: 6px; padding: 7px 8px;
+          background: var(--bg); border: 1px solid var(--line-strong); border-radius: 8px; }
+.rp-row:last-child { margin-bottom: 0; }
+.rp-row .badge { font-size: 12px; }
+.rp-line { display: grid; grid-template-columns: 56px 1fr; gap: 6px; }
+.rp-label { color: #c5ccd4; font-weight: 700; }
+.rp-line ul { margin: 0; padding-left: 16px; }
+.rp-line li { line-height: 1.45; }
+.rp-note { color: var(--muted); margin: 0; }
+.route-pop > .rp-note { padding: 10px 12px 0; }

@@ -1,0 +1,324 @@
+"""dev 데이터를 화면에 쓰기 좋은 모양으로 바꾸는 곳 (총 목록·상인 목록·구하는 법).
+
+이름은 모두 dev 에 나오는 그대로 (dev 한국어 → 없으면 영어, 우리가 번역하지 않음).
+구하는 법 (design.md 2-3): 상인 돈 · 플리마켓 · 상인 교환 · 은신처 제작 · 퀘스트 보상 · 인레이드(위키 보정)
+"""
+
+import json
+
+from app import corrections, settings, tarkov_api
+
+WEAPON_CATEGORY = "5422acb9af1c889c16000029"  # dev 종류 나무의 '무기'. 그 바로 아래 종류로 총을 나눔
+NOW_KINDS = ("trader", "flea", "barter")  # 레벨이 되면 지금 바로 구할 수 있는 방법 (이 순서로 앞에)
+OTHER_KINDS = ("craft", "quest", "raid")  # 은신처·퀘스트 진행·운에 달린 방법 (회색, 맨 뒤)
+
+
+def _data():
+    return tarkov_api.load("items")
+
+
+def _optional(name: str):
+    """없어도 되는 파일 (교환·제작·퀘스트 보상 등). 없으면 None → 그 방법만 빠짐"""
+    try:
+        return tarkov_api.load(name)
+    except tarkov_api.DataError:
+        return None
+
+
+def done_quests() -> frozenset:
+    """끝낸 퀘스트 id. 게임 로그 읽기가 생기기 전까지는 비어 있음 → 퀘스트로 풀리는 판매는 '아직 안 됨'"""
+    return frozenset()
+
+
+def _int(value, default: int) -> int:
+    return value if isinstance(value, int) and not isinstance(value, bool) else default
+
+
+def _round(value):
+    """dev 수치의 소수 오차 정리 (예 63.599999999999994 → 63.6). 숫자가 아니면 그대로"""
+    return round(value, 2) if isinstance(value, (int, float)) and not isinstance(value, bool) else value
+
+
+def _cost(row: dict) -> list:
+    """교환·제작에 내야 하는 것 [{item, count}] (이름은 화면용 names 사전에서)"""
+    required = row.get("requiredItems")
+    if not isinstance(required, list):  # 모양이 이상한 데이터는 '내는 것 없음'으로 (화면이 멈추지 않게)
+        return []
+    out = []
+    for r in required:
+        if isinstance(r, dict) and isinstance(r.get("item"), str):
+            count = r.get("count", 1)
+            out.append({"item": r["item"], "count": count if isinstance(count, (int, float)) and not isinstance(count, bool) else 1})
+    return out
+
+
+# ---------- 원본 정리 (이벤트 교환 빼기·중복 빼기) ----------
+
+def barter_index() -> dict | None:
+    """교환으로 받는 아이템 id → 지금 유효한 교환 목록.
+    - 퀘스트 아이템을 내야 하는 교환은 끝난 이벤트 교환이라 뺌 (할로윈 2026 백신 등, design.md 2-3)
+    - 보정 파일(data/corrections.json)에 적은 교환도 뺌
+    - 완전히 같은 교환이 두 번 있으면 하나만
+    교환 파일이 아직 없으면 None"""
+    data = _optional("barters")
+    if data is None:
+        return None
+    quest_items = set(_data().get("questItems") or ())
+    index, seen = {}, set()
+    for barter in data["barters"]:
+        if not isinstance(barter, dict):
+            continue
+        offered = barter.get("offeredItem") if isinstance(barter.get("offeredItem"), dict) else {}
+        if not (isinstance(offered.get("item"), str) and isinstance(barter.get("trader"), str)):
+            continue
+        cost = _cost(barter)
+        if any(c["item"] in quest_items for c in cost) or corrections.excluded_barter(barter):
+            continue
+        key = json.dumps([barter["trader"], barter.get("minTraderLevel"), barter.get("taskUnlock"), offered, cost], sort_keys=True)
+        if key in seen:
+            continue
+        seen.add(key)
+        index.setdefault(offered["item"], []).append(barter)
+    return index
+
+
+def craft_index() -> dict:
+    """제작으로 만드는 아이템 id → 제작 목록"""
+    data = _optional("crafts") or {"crafts": []}
+    index = {}
+    for craft in data["crafts"]:
+        if not isinstance(craft, dict):
+            continue
+        product = craft.get("productItem") if isinstance(craft.get("productItem"), dict) else {}
+        if isinstance(product.get("item"), str) and isinstance(craft.get("station"), str):
+            index.setdefault(product["item"], []).append(craft)
+    return index
+
+
+def reward_index() -> dict:
+    """퀘스트 보상으로 받는 아이템 id → [(퀘스트 id, 상인 id)]"""
+    data = _optional("tasks") or {"tasks": {}}
+    index = {}
+    for task_id, task in data["tasks"].items():
+        rewards = task.get("rewards") if isinstance(task, dict) else None
+        for reward in rewards if isinstance(rewards, list) else ():
+            if isinstance(reward, dict) and isinstance(reward.get("item"), str):
+                index.setdefault(reward["item"], []).append((task_id, task.get("trader")))
+    return index
+
+
+# ---------- 구하는 법 ----------
+
+def obtain_routes(sources: list, barters: list, crafts: list, rewards: list, raids: list,
+                  flea_item: dict, user: dict, flea: dict, quests: frozenset) -> list:
+    """구하는 법 전부. 각 방법: {"kind", "ready": True(지금 됨)/False(조건 필요)/None(레벨로 판단 못 함), …}
+
+    sources : 돈으로 사는 후보 (총이면 기본 프리셋·다른 프리셋·총몸)   barters·crafts·rewards : 같은 후보를 주는 것
+    - 상인 돈·교환: 상인마다 하나 (지금 되는 것 중 가장 낮은 레벨, 없으면 가장 쉬운 조건)
+    - 플리: 켜짐 + 캐릭터 레벨 ≥ max(플리 최소 레벨, 아이템 minLevelForFlea), noFlea 아님. 정보가 없으면 넣지 않음
+    - 제작(시설마다 가장 낮은 레벨)·퀘스트 보상·인레이드: 은신처·진행·운에 달려 ready 는 None
+    순서: 지금 됨(상인→플리→교환) → 조건 필요(쉬운 순) → 제작·퀘스트·인레이드
+    """
+    levels = user["traders"]
+
+    def check(offer):
+        need_quest = bool(offer.get("taskUnlock")) and offer["taskUnlock"] not in quests
+        level = _int(offer.get("minTraderLevel"), 1)
+        return level, need_quest, level <= levels.get(offer["trader"], 1) and not need_quest
+
+    def best_per_trader(kind, pairs):
+        chosen = {}
+        for item_id, offer in pairs:
+            level, need_quest, ready = check(offer)
+            route = {"kind": kind, "trader": offer["trader"], "level": level, "item": item_id, "ready": ready}
+            if need_quest:
+                route["quest"] = offer["taskUnlock"]
+            if kind == "barter":
+                route["cost"] = _cost(offer)
+            rank = (not ready, level, need_quest)
+            old = chosen.get(offer["trader"])
+            if old is None or rank < old[0]:
+                chosen[offer["trader"]] = (rank, route)
+        return [route for _, route in chosen.values()]
+
+    money = [(src["id"], o) for src in sources for o in src.get("buyFromTrader") or ()
+             if isinstance(o, dict) and isinstance(o.get("trader"), str)]
+    routes = best_per_trader("trader", money)
+    routes += best_per_trader("barter", [(b["offeredItem"]["item"], b) for b in barters])
+
+    base = flea.get("minPlayerLevel")
+    if flea.get("enabled") is True and isinstance(base, int) and not isinstance(base, bool) \
+            and "noFlea" not in (flea_item.get("types") or ()):
+        level = max(base, _int(flea_item.get("minLevelForFlea"), 0))
+        routes.append({"kind": "flea", "level": level, "ready": user["playerLevel"] >= level})
+
+    stations = {}
+    for craft in crafts:
+        level = _int(craft.get("level"), 1)
+        if craft["station"] not in stations or level < stations[craft["station"]]["level"]:
+            stations[craft["station"]] = {"kind": "craft", "station": craft["station"], "level": level,
+                                          "item": craft["productItem"]["item"], "cost": _cost(craft), "ready": None}
+    routes += stations.values()
+    seen_tasks = set()
+    for task_id, trader_id in rewards:
+        if task_id not in seen_tasks:
+            seen_tasks.add(task_id)
+            routes.append({"kind": "quest", "task": task_id, "trader": trader_id, "ready": None})
+    routes += [{"kind": "raid", **raid, "ready": None} for raid in raids]
+
+    def order(route):
+        if route["ready"] is True:
+            return 0, NOW_KINDS.index(route["kind"]), route.get("level", 0)
+        if route["ready"] is False:
+            return 1, route.get("level", 0), "quest" in route, NOW_KINDS.index(route["kind"])
+        return 2, OTHER_KINDS.index(route["kind"]), route.get("level", 0)
+    return sorted(routes, key=order)
+
+
+def summary(routes: list) -> str:
+    """카드 정렬·거르기에 쓰는 한 단어: 지금 되는 가장 좋은 방법 / locked / other(제작·퀘스트·인레이드뿐) / none"""
+    if not routes:
+        return "none"
+    first = routes[0]
+    if first["ready"] is True:
+        return first["kind"]
+    return "locked" if first["ready"] is False else "other"
+
+
+def user_levels(user: dict, traders_list: list, max_level: int) -> dict:
+    """저장된 레벨을 지금 데이터 범위 안으로 (설정 파일을 손으로 고쳤거나 게임이 바뀐 경우).
+    화면 표시와 구하는 법 판단 모두 이 값을 씀"""
+    trader_max = {t["id"]: t["maxLevel"] for t in traders_list}
+    return {
+        **user,
+        "playerLevel": min(max(user["playerLevel"], 1), max_level),
+        "traders": {tid: min(lv, trader_max[tid]) for tid, lv in user["traders"].items() if tid in trader_max},
+    }
+
+
+# ---------- 목록 ----------
+
+def _weapon_type(item: dict, categories: dict) -> str | None:
+    """'무기' 바로 아래 종류 (돌격소총·기관총 등). 작은 종류(L M G 등)보다 이 단계가 게임 화면과 가깝다"""
+    for cat_id in item.get("categories") or ():
+        cat = categories.get(cat_id)
+        if isinstance(cat, dict) and cat.get("parent") == WEAPON_CATEGORY:
+            return cat_id
+    return None
+
+
+def guns(lang: str | None = None) -> dict:
+    """홈 화면 총 목록. 기본 프리셋이 없는 것(신호탄 권총·신호탄 등)은 모딩할 게 없어 뺌"""
+    data = _data()
+    items, categories = data["items"], data.get("itemCategories") or {}
+    names = tarkov_api.Translator("items", lang)
+    trader_list = traders(lang)
+    user = user_levels(settings.load(), trader_list, max_player_level())
+    flea = data.get("fleaMarket") or {}
+    quests = done_quests()
+    trades = barter_index()
+    barters_missing = trades is None
+    trades = trades or {}
+    crafts, rewards, raids = craft_index(), reward_index(), corrections.raid_sources()
+    presets_of = {}  # 총 id → 그 총의 완성 총(프리셋)들
+    for other in items.values():
+        base = (other.get("properties") or {}).get("baseItem") if "preset" in (other.get("types") or ()) else None
+        if isinstance(base, str):
+            presets_of.setdefault(base, []).append(other)
+    out, type_count = [], {}
+    for item in items.values():
+        if "gun" not in (item.get("types") or ()):
+            continue
+        props = item.get("properties") or {}
+        preset = items.get(props.get("defaultPreset") or "")
+        if not preset:
+            continue
+        cat = _weapon_type(item, categories)
+        type_count[cat] = type_count.get(cat, 0) + 1
+        stats = preset.get("properties") or {}
+        # 같은 총으로 치는 것: 기본 프리셋 · 다른 프리셋 · 총몸 (교환·보상이 다른 프리셋으로 나오는 경우가 많음)
+        group = [preset] + [p for p in presets_of.get(item["id"], []) if p["id"] != preset["id"]] + [item]
+        routes = obtain_routes(
+            sources=group,
+            barters=[b for src in group for b in trades.get(src["id"], [])],
+            crafts=[c for src in group for c in crafts.get(src["id"], [])],
+            rewards=[r for src in group for r in rewards.get(src["id"], [])],
+            raids=raids.get(item["id"], []),
+            flea_item=preset, user=user, flea=flea, quests=quests)
+        out.append({
+            "id": item["id"],
+            "name": names(item.get("name", "")),
+            "nameEn": names.en.get(item.get("name", ""), ""),
+            "shortName": names(item.get("shortName", "")),
+            "type": cat,
+            "ergo": _round(stats.get("ergonomics")),
+            "recoilV": _round(stats.get("recoilVertical")),
+            "recoilH": _round(stats.get("recoilHorizontal")),
+            "image": preset.get("image512pxLink") or preset.get("gridImageLink") or item.get("gridImageLink"),
+            "routes": routes,
+            "buy": summary(routes),
+        })
+    types = [{"id": cid, "name": names(categories[cid].get("name", "")), "count": n}
+             for cid, n in sorted(type_count.items(), key=lambda kv: -kv[1]) if cid in categories]
+    return {"guns": out, "types": types, "traders": trader_list, "names": route_names(out, names, lang),
+            "settings": user, "bartersMissing": barters_missing}  # 교환 정보가 없으면 '교환 없음'이라고 단정하지 않게
+
+
+def route_names(gun_list: list, item_names, lang: str | None) -> dict:
+    """구하는 법에 나온 이름들 (dev 그대로): 아이템·퀘스트·상인·은신처 시설·보스/세력·맵"""
+    routes = [r for g in gun_list for r in g["routes"]]
+    items = {r["item"] for r in routes if r.get("item")} | {c["item"] for r in routes for c in r.get("cost", [])}
+    quests = {r["quest"] for r in routes if r.get("quest")} | {r["task"] for r in routes if r.get("task")}
+    out = {"items": {iid: item_names(f"{iid} Name") for iid in items}, "quests": {},
+           "traders": trader_names(lang), "stations": {}, "raid": {}}
+    if quests:
+        task_names = tarkov_api.Translator("tasks", lang)
+        out["quests"] = {qid: task_names(f"{qid} name") for qid in quests}
+    hideout = _optional("hideout")
+    if hideout:
+        try:
+            station_names = tarkov_api.Translator("hideout", lang)
+            out["stations"] = {sid: station_names(st.get("name") or sid) for sid, st in hideout.items()}
+        except tarkov_api.DataError:
+            pass
+    try:
+        map_names = tarkov_api.Translator("maps", lang)
+        keys = {r["who"] for r in routes if r.get("who")} | {f"{r['map']} Name" for r in routes if r.get("map")}
+        out["raid"] = {k: map_names(k) for k in keys}
+    except tarkov_api.DataError:
+        pass
+    return out
+
+
+def traders(lang: str | None = None) -> list:
+    """레벨 창에 보일 상인: 우리 아이템(총·부품·완성 총)을 팔거나 교환해 주는 상인만, dev 순서대로
+    (레프처럼 돈 판매는 없고 교환만 있는 상인도 들어감)"""
+    data = _data()
+    selling = {o.get("trader") for item in data["items"].values() for o in item.get("buyFromTrader") or ()
+               if isinstance(o, dict)}
+    selling |= {b.get("trader") for item_id, trades in (barter_index() or {}).items() if item_id in data["items"] for b in trades}
+    names = tarkov_api.Translator("traders", lang)
+    out = []
+    for tid, trader in tarkov_api.load("traders").items():
+        if tid not in selling:
+            continue
+        levels = [lv for lv in trader.get("levels") or () if isinstance(lv, dict)]
+        out.append({
+            "id": tid,
+            "name": names(trader.get("name", "")),
+            "maxLevel": max([lv.get("level", 1) for lv in levels] or [1]),
+            # 상인 레벨마다 필요한 캐릭터 레벨 (레벨 창에 참고로 보여 줌)
+            "playerLevels": {str(lv.get("level")): lv.get("requiredPlayerLevel") for lv in levels},
+        })
+    return out
+
+
+def trader_names(lang: str | None = None) -> dict:
+    """모든 상인 이름 (퀘스트 보상의 상인처럼 레벨 창에 없는 상인도)"""
+    names = tarkov_api.Translator("traders", lang)
+    return {tid: names(t.get("name", "")) for tid, t in tarkov_api.load("traders").items()}
+
+
+def max_player_level() -> int:
+    value = _data().get("maxPlayerLevel")
+    return value if isinstance(value, int) and value > 0 else settings.MAX_LEVEL_GUARD

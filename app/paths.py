@@ -18,3 +18,4 @@ else:
 USER_DIR = HOME_DIR / "user_data"   # 설정·창 위치 (사람마다 다름, 배포에 넣지 않음)
 CACHE_DIR = HOME_DIR / "cache"      # tarkov.dev 에서 받은 데이터
 APP_DIR = BUNDLE_DIR / "app"        # 화면(static·templates)·글자 사전(i18n)
+DATA_DIR = BUNDLE_DIR / "data"      # 프로그램과 같이 나가는 데이터 (위키 보정 corrections.json)
