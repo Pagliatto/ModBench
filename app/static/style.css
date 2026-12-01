@@ -333,6 +333,9 @@ main { flex: 1; overflow: auto; padding: 12px 16px; }
 .b-opt .b-badge { display: flex; flex-direction: row; align-items: center; gap: 4px; min-width: 0; max-width: 100%; margin-top: 2px; }
 .b-opt .b-badge .badge { min-width: 0; box-sizing: border-box; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; align-self: center; }
 .b-opt .b-badge .badge.b-more { flex: none; }
+/* ⓘ 는 줄 오른쪽 끝에 고정 (사용자 2026-12-01: 배지 바로 옆이면 구분이 잘 안 됨). 배지 줄 전체가 누르는 곳 */
+.b-opt .b-badge { align-self: stretch; }
+.b-opt .b-badge .info-icon { margin-left: auto; }
 
 /* 아래 데이터 줄 */
 .databar { display: flex; gap: 12px; align-items: center; padding: 6px 16px; background: var(--bar);
