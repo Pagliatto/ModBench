@@ -81,6 +81,9 @@ main { flex: 1; overflow: auto; padding: 12px 16px; }
 .badge.b-x { border-radius: 8px; }
 .b-t { background: #1d4a32; color: #a3f2bf; } .b-f { background: #4a4120; color: #ffdb73; } .b-x { background: #532a2a; color: #ffb4b4; }
 .b-b { background: #1f3a55; color: #a9d4ff; }  /* 교환 (파랑) */
+.b-n { background: #2f343c; color: #c9d0d8; }  /* 제작·퀘스트 보상·인레이드 (회색) */
+.b-more { background: transparent; border: 1px solid var(--line-strong); color: var(--muted); cursor: help; }
+.badges { display: flex; flex-wrap: wrap; gap: 4px; }
 
 /* 즐겨찾기 별 (그림이라 정확히 가운데) */
 .star { position: absolute; top: 10px; right: 10px; width: 28px; height: 28px; padding: 0; border-radius: 50%;

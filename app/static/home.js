@@ -2,7 +2,8 @@
 // 화면 글자는 모두 t("…") 사전으로. 아이템·상인·퀘스트 이름은 서버가 dev 이름 그대로 보내 줌
 
 const $ = (id) => document.getElementById(id);
-const BUY_ORDER = { trader: 0, flea: 1, barter: 2, locked: 3, none: 4 };
+const BUY_ORDER = { trader: 0, flea: 1, barter: 2, locked: 3, other: 4, none: 5 };
+const MAX_BADGES = 3; // 카드에 보이는 구하는 법 배지 수 (나머지는 "+N" 에 마우스)
 const NOW_STATES = ["trader", "flea", "barter"]; // 지금 구할 수 있는 상태 (구매 가능만 거르기)
 
 const state = {
@@ -49,13 +50,15 @@ function el(tag, cls, text) {
 }
 
 function traderName(id) {
-  const trader = state.data.traders.find((tr) => tr.id === id);
-  return trader ? trader.name : id;
+  return state.data.names.traders[id] || id;
 }
 
-// 살 수 있나 배지: 바탕색 = 상태 (초록 상인에게 지금 / 노랑 플리마켓 / 빨강 아직 안 됨 + 가장 쉬운 조건)
 function itemName(id) {
-  return state.data.itemNames[id] || id;
+  return state.data.names.items[id] || id;
+}
+
+function questName(id) {
+  return state.data.names.quests[id] || id;
 }
 
 function costText(cost) {
@@ -63,53 +66,66 @@ function costText(cost) {
   return cost.map((c) => `${itemName(c.item)} ×${Math.round(c.count * 100) / 100}`).join(", ");
 }
 
-// 마우스를 올리면 보이는 설명: 무엇을 받는지 · 교환이면 무엇을 내는지
-function detailLines(s) {
-  const lines = [];
-  if (s.item) lines.push(t("buy.gets", { item: itemName(s.item) }));
-  if (s.cost && s.cost.length) lines.push(t("buy.cost", { items: costText(s.cost) }));
-  return lines;
+// 구하는 법 하나 → 배지 글자·색·마우스 설명 (색: 초록 상인 / 노랑 플리마켓 / 파랑 교환 / 빨강 조건 필요 / 회색 제작·퀘스트·인레이드)
+function describeRoute(r) {
+  const tips = [];
+  if (r.item) tips.push(t("buy.gets", { item: itemName(r.item) }));
+  if (r.cost && r.cost.length) tips.push(t("buy.cost", { items: costText(r.cost) }));
+  const trader = traderName(r.trader);
+  let text, cls;
+  if (r.kind === "trader") {
+    cls = r.ready ? "b-t" : "b-x";
+    text = t(r.ready ? "buy.trader" : "buy.needTrader", { trader, level: r.level });
+  } else if (r.kind === "barter") {
+    cls = r.ready ? "b-b" : "b-x";
+    text = t(r.ready ? "buy.barter" : "buy.needBarter", { trader, level: r.level });
+  } else if (r.kind === "flea") {
+    cls = r.ready ? "b-f" : "b-x";
+    text = r.ready ? t("buy.flea") : t("buy.fleaLevel", { level: r.level });
+  } else if (r.kind === "craft") {
+    cls = "b-n";
+    text = t("buy.craft", { station: state.data.names.stations[r.station] || r.station, level: r.level });
+  } else if (r.kind === "quest") {
+    cls = "b-n";
+    text = t("buy.questReward", { quest: questName(r.task) });
+    if (r.trader) tips.unshift(t("buy.questTrader", { trader }));
+  } else {
+    cls = "b-n";
+    const raid = state.data.names.raid;
+    text = t("buy.raid", { where: (r.who ? raid[r.who] || r.who : raid[r.map + " Name"] || r.map) });
+    tips.push(t("buy.wikiSource"));
+  }
+  if (r.quest) text += " · " + t("buy.needQuest", { quest: questName(r.quest) });
+  return { text, cls, tips };
 }
 
-function buyBadge(buy) {
-  const badge = el("span", "badge");
-  const tips = [];
-  if (buy.state === "trader") {
-    badge.classList.add("b-t");
-    badge.append(t("buy.trader", { trader: traderName(buy.trader), level: buy.level }));
-    tips.push(...detailLines(buy));
-  } else if (buy.state === "flea") {
-    badge.classList.add("b-f");
-    badge.append(t("buy.flea"));
-  } else if (buy.state === "barter") {
-    badge.classList.add("b-b");
-    badge.append(t("buy.barter", { trader: traderName(buy.trader), level: buy.level }));
-    tips.push(...detailLines(buy));
-  } else if (buy.state === "none") {
-    badge.classList.add("b-x");
-    if (state.data.bartersMissing) { // 교환 정보가 아직 없으면 '교환 없음' 이라고 단정하지 않음
-      badge.append(t("buy.noSale"));
-      tips.push(t("buy.barterUnknown"));
-    } else {
-      badge.append(t("buy.cannot"));
-      tips.push(t("buy.cannotHint"));
-    }
-  } else {
-    badge.classList.add("b-x");
-    buy.needs.forEach((need, i) => {
-      if (i) badge.append(" / ");
-      if (need.kind === "flea") {
-        badge.append(t("buy.fleaLevel", { level: need.level }));
-        return;
-      }
-      const key = need.kind === "barter" ? "buy.needBarter" : "buy.needTrader";
-      badge.append(t(key, { trader: traderName(need.trader), level: need.level }));
-      if (need.quest) badge.append(" · " + t("buy.needQuest", { quest: state.data.quests[need.quest] || need.quest }));
-      tips.push(...detailLines(need));
-    });
+function badge(cls, text, tips) {
+  const b = el("span", "badge " + cls, text);
+  b.title = [text, ...tips].join("\n");
+  return b;
+}
+
+// 카드 아래 구하는 법 배지: 앞에서 MAX_BADGES 개 + 나머지는 "+N" (마우스를 올리면 전부)
+function routeBadges(routes) {
+  const box = el("div", "badges");
+  if (!routes.length) {
+    const key = state.data.bartersMissing ? "buy.noSale" : "buy.cannot";
+    box.append(badge("b-x", t(key), [t(state.data.bartersMissing ? "buy.barterUnknown" : "buy.cannotHint")]));
+    return box;
   }
-  badge.title = [badge.textContent, ...tips].join("\n");
-  return badge;
+  const shown = routes.length > MAX_BADGES ? routes.slice(0, MAX_BADGES - 1) : routes;
+  for (const r of shown) {
+    const d = describeRoute(r);
+    box.append(badge(d.cls, d.text, d.tips));
+  }
+  const rest = routes.slice(shown.length);
+  if (rest.length) {
+    const lines = rest.flatMap((r) => { const d = describeRoute(r); return ["• " + d.text, ...d.tips.map((x) => "   " + x)]; });
+    const more = el("span", "badge b-more", t("buy.more", { n: rest.length }));
+    more.title = lines.join("\n");
+    box.append(more);
+  }
+  return box;
 }
 
 function gunImage(gun, cls) {
@@ -177,14 +193,14 @@ function visibleGuns() {
   const favorites = favoriteSet();
   const list = state.data.guns.filter((gun) => {
     if (state.type === "fav" ? !favorites.has(gun.id) : state.type !== "all" && gun.type !== state.type) return false;
-    if (state.onlyBuyable && !NOW_STATES.includes(gun.buy.state)) return false;
+    if (state.onlyBuyable && !NOW_STATES.includes(gun.buy)) return false;
     const hay = `${gun.name} ${gun.nameEn} ${gun.shortName}`.toLowerCase();
     return words.every((w) => hay.includes(w));
   });
   const byName = (a, b) => a.name.localeCompare(b.name, window.LANG);
   const num = (v, missing) => (typeof v === "number" ? v : missing);
   const sorters = {
-    buy: (a, b) => BUY_ORDER[a.buy.state] - BUY_ORDER[b.buy.state] || byName(a, b),
+    buy: (a, b) => BUY_ORDER[a.buy] - BUY_ORDER[b.buy] || byName(a, b),
     name: byName,
     // Desc = 큰 값부터, Asc = 작은 값부터. 값이 없는 총은 어느 쪽이든 맨 뒤
     ergoDesc: (a, b) => num(b.ergo, -1e9) - num(a.ergo, -1e9) || byName(a, b),
@@ -214,7 +230,7 @@ function renderGrid() {
     const stats = el("div", "stats", t("home.stats", {
       ergo: gun.ergo ?? "-", recoilV: gun.recoilV ?? "-", recoilH: gun.recoilH ?? "-",
     }));
-    card.append(gunImage(gun, "pic"), starButton(gun, favorites.has(gun.id)), el("div", "name", gun.name), stats, buyBadge(gun.buy));
+    card.append(gunImage(gun, "pic"), starButton(gun, favorites.has(gun.id)), el("div", "name", gun.name), stats, routeBadges(gun.routes));
     card.onclick = () => openGun(gun.id);
     return card;
   }));

@@ -35,17 +35,23 @@
   "buy": {
     "flea": "Flea Market",
     "fleaLevel": "Flea Market from Lv {level}",
-    "cannot": "No sale or barter",
+    "cannot": "No known source",
     "trader": "{trader} LL{level}",
     "needTrader": "{trader} from LL{level}",
     "needQuest": "after quest “{quest}”",
     "barter": "{trader} LL{level} barter",
     "needBarter": "{trader} barter from LL{level}",
-    "cannotHint": "May come from crafting, quest rewards or loot.",
+    "cannotHint": "No source found in tarkov.dev data or the wiki.",
     "gets": "You get: {item}",
     "cost": "You give: {items}",
     "noSale": "Not sold by traders or on the Flea Market",
-    "barterUnknown": "Barter data isn't downloaded yet. Press Refresh data when you're online."
+    "barterUnknown": "Barter data isn't downloaded yet. Press Refresh data when you're online.",
+    "craft": "Craft: {station} Lv {level}",
+    "questReward": "Reward: quest “{quest}”",
+    "questTrader": "{trader} quest",
+    "raid": "In raid: {where}",
+    "wikiSource": "Source: official wiki",
+    "more": "+{n}"
   },
   "slot": {
     "pistol_grip": "Pistol grip",

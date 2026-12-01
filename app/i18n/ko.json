@@ -35,17 +35,23 @@
   "buy": {
     "flea": "플리마켓",
     "fleaLevel": "플리마켓 {level}레벨부터",
-    "cannot": "판매·교환 없음",
+    "cannot": "구하는 법 정보 없음",
     "trader": "{trader} {level}레벨",
     "needTrader": "{trader} {level}레벨부터",
     "needQuest": "퀘스트 「{quest}」 완료 후",
     "barter": "{trader} {level}레벨 교환",
     "needBarter": "{trader} {level}레벨부터 교환",
-    "cannotHint": "제작·퀘스트 보상·전리품 등으로 구할 수 있어요.",
+    "cannotHint": "tarkov.dev 와 위키에서 구하는 법을 찾지 못했어요.",
     "gets": "받는 것: {item}",
     "cost": "내는 것: {items}",
     "noSale": "상인·플리마켓 판매 없음",
-    "barterUnknown": "교환 정보를 아직 받지 못했어요. 인터넷이 연결되면 '다시 받기'를 눌러 주세요."
+    "barterUnknown": "교환 정보를 아직 받지 못했어요. 인터넷이 연결되면 '다시 받기'를 눌러 주세요.",
+    "craft": "{station} {level}레벨 제작",
+    "questReward": "퀘스트 「{quest}」 보상",
+    "questTrader": "{trader} 퀘스트",
+    "raid": "인레이드: {where}",
+    "wikiSource": "출처: 공식 위키",
+    "more": "+{n}"
   },
   "slot": {
     "pistol_grip": "손잡이",

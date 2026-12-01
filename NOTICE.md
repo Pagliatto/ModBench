@@ -13,12 +13,18 @@ belong to Battlestate Games Limited.
 | 대상 | 라이선스 |
 |---|---|
 | 소스 코드 (`app/`, `tools/`, 배치 파일) | **MIT** — `LICENSE` 참고 |
+| 위키 보정 (`data/corrections.json`) | **CC BY-NC-SA 3.0** — 공식 위키에서 확인한 사실(인레이드에서 구하는 곳 등), 항목마다 출처 링크와 확인 날짜 |
+| 로고·아이콘 (`docs/logo/`, `app/static/icons/`) | MIT (이 프로젝트에서 만든 것) |
 
 ## 사용하는 외부 자료
 
 ### 데이터 (실행할 때 인터넷에서 받음, 저장소에는 넣지 않음)
-- **tarkov.dev** (The Hideout) — 총·부품·상인 데이터 `https://json.tarkov.dev`, 아이템 사진 `https://assets.tarkov.dev`
+- **tarkov.dev** (The Hideout) — 총·부품·상인·교환·제작·퀘스트 보상 데이터 `https://json.tarkov.dev`, 아이템 사진 `https://assets.tarkov.dev`
   - https://tarkov.dev · https://github.com/the-hideout
+
+### 위키 보정의 출처
+- **Escape from Tarkov Wiki (Fandom)** — https://escapefromtarkov.fandom.com (라이선스 CC BY-NC-SA)
+  - `data/corrections.json` 은 총 페이지의 Location(인레이드에서 구하는 곳) 등 tarkov.dev 에 없는 사실을 확인해 적은 것으로, 같은 조건 **CC BY-NC-SA 3.0** 으로 배포합니다. 그래서 ModBench 를 유료로 팔거나 광고를 붙여 배포하면 안 됩니다.
 
 ### 프로그램이 쓰는 라이브러리
 | 이름 | 쓰는 곳 | 라이선스 |
