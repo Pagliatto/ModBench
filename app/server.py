@@ -131,6 +131,7 @@ def api_state():
 def api_data():
     """tarkov.dev 데이터 상태 (화면 아래 줄) + 끝낸 퀘스트 상태 (위쪽 줄). 화면이 몇 초마다 부름 → 로그도 가끔 다시 확인"""
     catalog.refresh_quests()
+    tarkov_api.auto_update()  # 켜 둔 동안 한 시간마다 dev 데이터(가격 등)도 새로 확인
     return jsonify({**tarkov_api.status(_page_lang()), "quests": catalog.quest_status()})
 
 

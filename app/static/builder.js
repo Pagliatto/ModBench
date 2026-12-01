@@ -286,6 +286,34 @@ function renderStats(preview) {
   const missing = treeRows(builder.build).filter((r) => r.slot.required && !r.partId).length;
   sum.classList.toggle("warn-box", missing > 0);
   if (missing) sum.append(el("b", "b-missing", t("build.missingRequired", { n: missing })));
+  const total = buildTotal(parts);
+  const line = el("span", "b-total");
+  line.append(t("price.total") + " ", el("b", "", priceText(total.sum)), " " + t("price.withGun"));
+  if (total.unknown) line.append(" · " + t("price.unknown", { n: total.unknown }));
+  line.title = t("price.totalHint");
+  sum.append(line);
+}
+
+// ---------- 가격 (사용자 2026-12-01: 지금 가장 싼 값, 플리는 24시간 평균, 부품 줄·조립 합계) ----------
+
+function priceText(n) {
+  return t("price.rub", { n: Math.round(n).toLocaleString(window.LANG === "ko" ? "ko-KR" : "en-US") });
+}
+
+function priceTag(price) {
+  const tag = el("b", "b-price", priceText(price.price));
+  tag.title = price.kind === "flea" ? t("price.fromFlea") : t("price.fromTrader", { trader: traderName(price.trader) });
+  return tag;
+}
+
+// 조립 합계 = 총몸 + 끼운 부품 (가격을 모르는 것은 빼고 몇 개인지 알려 줌)
+function buildTotal(parts) {
+  let sum = 0, unknown = 0;
+  for (const p of [builder.data.gun, ...parts]) {
+    if (p.price) sum += p.price.price;
+    else unknown++;
+  }
+  return { sum, unknown };
 }
 
 function partIcon(part, cls) {
@@ -412,7 +440,7 @@ function renderPick() {
   // 검색: 입력 칸은 그대로 두고 목록만 다시 그림 (한글 조합 중에 칸이 바뀌면 글자가 끊김)
   search.oninput = () => { builder.pickSearch = search.value; fillPickList(list, row, current, now); };
   const sort = el("select");
-  for (const [value, key] of [["buy", "home.sortBuy"], ["fav", "build.sortFav"], ["name", "home.sortName"], ["ergoDesc", "home.sortErgoDesc"],
+  for (const [value, key] of [["buy", "home.sortBuy"], ["price", "price.sortCheap"], ["fav", "build.sortFav"], ["name", "home.sortName"], ["ergoDesc", "home.sortErgoDesc"],
     ["ergoAsc", "home.sortErgoAsc"], ["recoilDesc", "home.sortRecoilDesc"], ["recoilAsc", "home.sortRecoilAsc"]]) {
     const opt = el("option", "", t(key));
     opt.value = value;
@@ -457,6 +485,8 @@ function fillPickList(list, row, current, now) {
   const byName = (a, b) => a.part.name.localeCompare(b.part.name, window.LANG);
   const sorters = {
     buy: (a, b) => BUY_ORDER[a.part.buy] - BUY_ORDER[b.part.buy] || b.after.ergo - a.after.ergo || byName(a, b),
+    // 싼 순: 가격을 모르는 부품(지금 못 삼·교환만)은 뒤로
+    price: (a, b) => (a.part.price ? a.part.price.price : Infinity) - (b.part.price ? b.part.price.price : Infinity) || byName(a, b),
     fav: (a, b) => favs.has(b.part.id) - favs.has(a.part.id) || BUY_ORDER[a.part.buy] - BUY_ORDER[b.part.buy] || byName(a, b),
     name: byName,
     ergoDesc: (a, b) => b.after.ergo - a.after.ergo || byName(a, b),
@@ -509,7 +539,10 @@ function optionRow(row, o, now, current) {
   } else {
     info.append(preview);
   }
-  info.append(firstBadge(part));
+  const badge = firstBadge(part);
+  // 가격: 지금 살 수 있는 가장 싼 값 (상인·플리마켓 24시간 평균 중, 서버 best_price). 첫 배지가 그 곳
+  if (part.price) badge.prepend(priceTag(part.price));
+  info.append(badge);
   div.append(partStar(part), partIcon(part, "b-icon big"), info);
   // 끼운 부품을 한 번 더 누르면 빼기 (사용자 2026-12-01). 필수 자리도 뺄 수 있음 → 빈 필수 자리 경고가 뜸
   const equipped = part.id === current;
