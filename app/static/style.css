@@ -300,6 +300,11 @@ main { flex: 1; overflow: auto; padding: 12px 16px; }
 .b-name.muted { color: var(--muted); font-style: italic; }
 .b-badge { display: flex; gap: 3px; flex: none; max-width: 45%; }
 .b-badge .badge { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* 조립 화면 배지: 누르면 구하는 법 팝업 (홈 카드와 같은 방식, 회색 ⓘ). 글자 줄 가운데에 맞춤 */
+.b-badge.clickable { align-items: center; cursor: pointer; border: 1px solid transparent; border-radius: 8px; padding: 2px 3px; margin: -3px -4px; }
+.b-badge.clickable:hover, .b-badge.clickable:focus-visible { border-color: var(--line-strong); background: rgba(255,255,255,.05); outline: none; }
+.b-badge.clickable .info-icon { margin: 0 0 0 1px; }
+.b-badge.clickable:hover .info-icon { color: var(--text); }
 .b-pick { position: sticky; top: 0; max-height: calc(100vh - 150px); display: flex; flex-direction: column; border-width: 2px;
           border-color: var(--line-strong); }
 .b-pick-head { display: flex; flex-direction: column; gap: 8px; padding-bottom: 8px; border-bottom: 2px solid var(--line-strong); }

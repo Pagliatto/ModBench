@@ -302,8 +302,9 @@ function partIcon(part, cls) {
 }
 
 function firstBadge(item) {
-  // 줄마다 대표 배지 하나 (마우스를 올리면 구하는 법 팝업 전부)
-  const box = el("span", "b-badge");
+  // 줄마다 대표 배지 하나 + 회색 ⓘ. 누르면 구하는 법 팝업 전부 (사용자 2026-12-01: 마우스만 올려도 떠서 거슬림 → 홈 카드처럼 누르기)
+  // 다시 누르기·바깥 누르기·Esc·스크롤로 닫힘. 누른 것이 줄(자리 고르기·부품 끼우기)로 넘어가지 않게 막음
+  const box = el("span", "b-badge clickable");
   if (item.routes.length) {
     const d = describeRoute(item.routes[0]);
     box.append(el("span", "badge " + d.cls, d.text));
@@ -311,8 +312,18 @@ function firstBadge(item) {
   } else {
     box.append(el("span", "badge b-x", t(routeCtx().bartersMissing ? "buy.noSale" : "buy.cannot")));
   }
-  box.onmouseenter = () => showRoutePop(item, box);
-  box.onmouseleave = () => hideRoutePopSoon();
+  box.append(infoIcon());
+  box.tabIndex = 0;
+  box.setAttribute("role", "button");
+  box.title = t("buy.showRoutes");
+  const toggle = (e) => {
+    e.stopPropagation();
+    if (routePopOwner === box && !routePop.hidden) hideRoutePop();
+    else showRoutePop(item, box, true);
+  };
+  box.onclick = toggle;
+  box.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(e); } };
+  box.onmouseenter = (e) => e.stopPropagation();
   return box;
 }
 
