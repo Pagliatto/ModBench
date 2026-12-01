@@ -1,0 +1,498 @@
+// 조립 화면: 총 하나에 부품을 끼워 보며 수치·구하는 법을 보기 (design.md 2-1, 계산식 4번)
+// 조립 상태 = "부모 경로/자리 id" → 부품 id 사전 (시제품 방식). 자리 나무는 끼운 부품의 자리로 이어짐
+// 화면 글자는 t("…") 사전, 아이템·자리·상인 이름은 서버가 dev 이름 그대로 줌. home.js 의 도우미(el, t, api, describeRoute …)를 같이 씀
+
+const builder = {
+  data: null,      // /api/gun/<id> 응답
+  gunId: null,
+  build: {},       // 경로 → 부품 id
+  base: null,      // 기본 조립의 수치 (비교 기준)
+  selPath: null,   // 고른 자리 경로
+  pickSearch: "",
+  pickSort: "buy",
+  pickOnlyBuyable: false,
+  pickOnlyFav: false,
+  loading: 0,      // 늦게 온 응답이 새 총을 덮지 않게 (요청 번호)
+};
+
+// ---------- 열기·닫기 ----------
+
+async function openBuilder(gunId) {
+  if (builder.gunId === gunId && builder.data) { renderBuilder(); return; }
+  builder.gunId = gunId;
+  builder.data = null;
+  builder.selPath = null;
+  builder.pickSearch = "";
+  $("bTitle").textContent = "";
+  $("bBody").hidden = true;
+  $("bMsg").textContent = t("common.loading");
+  const ticket = ++builder.loading;
+  try {
+    const data = await api("/api/gun/" + encodeURIComponent(gunId));
+    if (ticket !== builder.loading) return;
+    builder.data = data;
+    resetBuild();
+  } catch (error) {
+    if (ticket !== builder.loading) return;
+    $("bMsg").textContent = error.message === t("common.unknownError") ? t("build.notFound") : error.message;
+  }
+}
+
+function closeBuilder() {
+  builder.loading++;
+  builder.gunId = null;
+  builder.data = null;
+}
+
+// 레벨을 바꾼 뒤: 조립은 그대로 두고 구하는 법만 새로
+async function builderRefresh() {
+  // 처음 열기가 아직 안 끝났으면 건드리지 않음 (그 응답이 기본 조립·기준 수치를 만들어야 함)
+  if (!builder.gunId || !builder.data) return;
+  const ticket = ++builder.loading;
+  try {
+    const data = await api("/api/gun/" + encodeURIComponent(builder.gunId));
+    if (ticket !== builder.loading) return;
+    builder.data = data;
+    renderBuilder();
+  } catch (error) {
+    $("dataMsg").textContent = error.message;
+  }
+}
+
+// ---------- 조립 상태 ----------
+
+function slotsOf(itemId) {
+  return itemId === builder.data.gun.id ? builder.data.gun.slots : (builder.data.parts[itemId] || {}).slots || [];
+}
+
+function fillDefault() {
+  // 기본 프리셋의 부품(평평한 목록)을 자리마다 나눠 끼움: 자리에 들어갈 수 있는 첫 부품 → 그 부품의 자리로 내려감
+  const pool = builder.data.defaultParts.filter((id) => builder.data.parts[id]);
+  const build = {};
+  const fill = (itemId, path) => {
+    for (const slot of slotsOf(itemId)) {
+      const i = pool.findIndex((id) => slot.allowed.includes(id));
+      if (i < 0) continue;
+      const id = pool.splice(i, 1)[0];
+      build[path + "/" + slot.id] = id;
+      fill(id, path + "/" + slot.id);
+    }
+  };
+  fill(builder.data.gun.id, builder.data.gun.id);
+  return build;
+}
+
+function resetBuild() {
+  builder.build = fillDefault();
+  builder.base = computeStats(builder.build);
+  builder.selPath = null;
+  renderBuilder();
+}
+
+function clearBuild() {
+  builder.build = {};
+  builder.selPath = null;
+  renderBuilder();
+}
+
+// 자리 나무를 위에서부터 펼친 줄 목록
+function treeRows(build) {
+  const out = [];
+  const walk = (itemId, path, depth) => {
+    for (const slot of slotsOf(itemId)) {
+      const p = path + "/" + slot.id;
+      out.push({ path: p, slot, depth, partId: build[p] });
+      if (build[p]) walk(build[p], p, depth + 1);
+    }
+  };
+  walk(builder.data.gun.id, builder.data.gun.id, 0);
+  return out;
+}
+
+function installed(build) {
+  return treeRows(build).filter((r) => r.partId).map((r) => ({ path: r.path, slot: r.slot, part: builder.data.parts[r.partId] }));
+}
+
+function withPart(path, partId) {
+  // 그 자리를 바꾸면 아래 자리(자식 경로)의 부품은 비움
+  const next = {};
+  for (const [p, id] of Object.entries(builder.build)) if (p !== path && !p.startsWith(path + "/")) next[p] = id;
+  if (partId) next[path] = partId;
+  return next;
+}
+
+// 계산 (design.md 4번, dev 완성 총 401개로 확인): 에르고 = 총 + Σ부품, 반동 = 총 × (1 + Σ부품% / 100) 한 번에, 무게 = 총 + Σ부품
+function computeStats(build) {
+  const g = builder.data.gun;
+  let ergo = g.ergo, recoil = 0, weight = g.weight, capacity = null;
+  for (const { part } of installed(build)) {
+    ergo += part.ergo;
+    recoil += part.recoil;
+    weight += part.weight;
+    if (part.capacity != null) capacity = part.capacity;
+  }
+  return {
+    ergo: Math.round(ergo * 100) / 100,
+    recoilV: Math.round(g.recoilV * (1 + recoil / 100)),
+    recoilH: Math.round(g.recoilH * (1 + recoil / 100)),
+    weight: Math.round(weight * 1000) / 1000,
+    fireRate: g.fireRate,
+    capacity,
+  };
+}
+
+// 같이 못 끼우는지: 부품끼리(conflictingItems), 종류끼리(conflictingCategories), 자리(conflictingSlotIds) 세 가지 다
+function clash(a, b) {
+  const has = (list, x) => list.includes(x);
+  return has(a.conflicts.items, b.id) || has(b.conflicts.items, a.id)
+    || a.conflicts.categories.some((c) => b.categories.includes(c))
+    || b.conflicts.categories.some((c) => a.categories.includes(c));
+}
+
+function conflictWith(path, candidate) {
+  // 그 자리와 아래 자리는 바뀔 테니 빼고, 나머지 끼운 부품과 비교 → 걸리는 부품 하나
+  const others = installed(builder.build).filter((x) => x.path !== path && !x.path.startsWith(path + "/"));
+  const slotId = path.split("/").pop();
+  for (const x of others) {
+    if (clash(candidate, x.part)) return x.part;
+    if (x.part.conflicts.slots.includes(slotId)) return x.part;       // 끼운 부품이 이 자리를 막음
+    if (candidate.conflicts.slots.includes(x.slot.id)) return x.part;  // 새 부품이 이미 찬 자리를 막음
+  }
+  return null;
+}
+
+// ---------- 그리기 ----------
+
+function renderBuilder() {
+  if (!builder.data) return;
+  $("bMsg").textContent = "";
+  $("bBody").hidden = false;
+  $("bTitle").textContent = builder.data.gun.name;
+  const img = $("bImg");
+  img.hidden = !builder.data.gun.image;
+  if (builder.data.gun.image) img.src = builder.data.gun.image;
+  renderStats();
+  renderTree();
+  renderPick();
+}
+
+function signedNum(n, digits = 2) {
+  const v = Math.round(n * 10 ** digits) / 10 ** digits;
+  return (v > 0 ? "+" : "") + v;
+}
+
+// 게이지 눈금 끝 (게임 총 정보 화면처럼 절대 눈금: 총끼리 비교 가능). 에르고는 게임 최대 100
+const GAUGES = [
+  { key: "ergo", label: "stats.ergo", max: 100, higherIsBetter: true },
+  { key: "recoilV", label: "stats.recoilV", max: 700, higherIsBetter: false },
+  { key: "recoilH", label: "stats.recoilH", max: 700, higherIsBetter: false },
+];
+
+const DELTA_FULL = 25; // 변화 막대 한쪽 끝이 뜻하는 비율 (%)
+
+function deltaBar(from, to, higherIsBetter) {
+  const line = el("div", "d-row");
+  const bar = el("div", "d-bar");
+  bar.append(el("div", "d-mid"));
+  const pctChange = from ? ((to - from) / Math.abs(from)) * 100 : 0;
+  const label = el("span", "d-pct");
+  if (Math.abs(pctChange) >= 0.05) {
+    const good = (to > from) === higherIsBetter;
+    const width = Math.min(Math.abs(pctChange), DELTA_FULL) / DELTA_FULL * 50; // 막대 절반 = DELTA_FULL%
+    const seg = el("div", "d-seg " + (good ? "good" : "bad"));
+    seg.style.width = width + "%";
+    seg.style.left = (pctChange > 0 ? 50 : 50 - width) + "%";
+    bar.append(seg);
+    const over = Math.abs(pctChange) > DELTA_FULL ? (pctChange > 0 ? " ▶" : " ◀") : "";
+    label.className += " " + (good ? "up" : "down");
+    label.textContent = signedNum(pctChange, 1) + "%" + over;
+  }
+  line.append(el("span", ""), bar, label);
+  return line;
+}
+
+// 수치 그리기. preview 가 있으면(부품 고르기에서 마우스를 올린 부품) 지금 → 바뀔 값을 줄무늬로 보여 줌
+function renderStats(preview) {
+  const now = computeStats(builder.build), base = builder.base;
+  const target = preview || now;
+  $("bStats").replaceChildren(...GAUGES.map((g) => {
+    const row = el("div", "g-row");
+    const cur = now[g.key], next = target[g.key];
+    const pct = (v) => Math.max(0, Math.min(100, (v / g.max) * 100));
+    const bar = el("div", "g-bar");
+    const fill = el("div", "g-fill");
+    fill.style.width = pct(Math.min(cur, next)) + "%";
+    bar.append(fill);
+    const value = el("span", "g-value");
+    if (preview && next !== cur) {
+      // 줄무늬 = 바뀌는 만큼. 좋아지면 초록, 나빠지면 빨강
+      const good = (next > cur) === g.higherIsBetter;
+      const delta = el("div", "g-delta " + (good ? "good" : "bad"));
+      delta.style.left = pct(Math.min(cur, next)) + "%";
+      delta.style.width = Math.abs(pct(next) - pct(cur)) + "%";
+      bar.append(delta);
+      value.append(cur + " → ", el("b", good ? "up" : "down", `${next} (${signedNum(next - cur)})`));
+    } else {
+      value.append(el("b", "", String(cur)));
+      const diff = Math.round((cur - base[g.key]) * 100) / 100;
+      if (diff) value.append(el("span", "g-base " + ((diff > 0) === g.higherIsBetter ? "up" : "down"), t("build.vsBase", { diff: signedNum(diff) })));
+    }
+    row.append(el("span", "g-label", t(g.label)), bar, value);
+    // 변화 전용 막대 (사용자 고름 ①): 가운데 0, 길이 = 바뀌는 비율(%), 한쪽 끝 = ±DELTA_FULL%.
+    // 부품에 마우스를 올렸을 때만 (지금 → 그 부품). 평소엔 비워 둠 — 기본과의 차이는 값 옆 '기본 ±' 글자로 (사용자 2026-12-01)
+    row.append(deltaBar(cur, preview ? next : cur, g.higherIsBetter));
+    return row;
+  }));
+  // 크게 안 바뀌는 수치는 따로 한 줄 (무게는 바뀌는 만큼 표시)
+  const info = el("div", "g-info");
+  const w = el("span", "g-chip w");
+  w.append(t("build.weight") + " ", el("b", "", target.weight + "kg"));
+  const wd = Math.round((target.weight - (preview ? now.weight : base.weight)) * 1000) / 1000;
+  if (wd) w.append(el("span", (wd < 0 ? "up" : "down") + " g-base", signedNum(wd, 3)));
+  const fr = el("span", "g-chip");
+  fr.append(t("build.fireRate") + " ", el("b", "", target.fireRate == null ? "—" : t("build.rpm", { n: target.fireRate })));
+  const cap = el("span", "g-chip cap");
+  cap.append(t("build.capacity") + " ", el("b", "", target.capacity == null ? "—" : String(target.capacity)));
+  info.append(w, fr, cap);
+  $("bInfo").replaceChildren(info);
+  if (preview) return;
+  // 끼운 부품을 구하는 법 요약
+  const parts = installed(builder.build).map((x) => x.part);
+  const now_ = parts.filter((p) => NOW_STATES.includes(p.buy)).length;
+  const locked = parts.filter((p) => p.buy === "locked").length;
+  const sum = $("bSum");
+  sum.replaceChildren(t("build.summary", { n: parts.length, now: now_, locked, other: parts.length - now_ - locked }));
+  // 꼭 있어야 하는 자리가 비었으면 경고 (게임에서는 그 총을 쓸 수 없음 → 수치도 기본과 크게 다름)
+  const missing = treeRows(builder.build).filter((r) => r.slot.required && !r.partId).length;
+  sum.classList.toggle("warn-box", missing > 0);
+  if (missing) sum.append(el("b", "b-missing", t("build.missingRequired", { n: missing })));
+}
+
+function partIcon(part, cls) {
+  const box = el("span", cls);
+  if (part && part.icon) {
+    const img = el("img");
+    img.alt = "";
+    img.loading = "lazy";
+    img.src = part.icon;
+    img.onerror = () => img.remove();
+    box.append(img);
+  }
+  return box;
+}
+
+function firstBadge(item) {
+  // 줄마다 대표 배지 하나 (마우스를 올리면 구하는 법 팝업 전부)
+  const box = el("span", "b-badge");
+  if (item.routes.length) {
+    const d = describeRoute(item.routes[0]);
+    box.append(el("span", "badge " + d.cls, d.text));
+    if (item.routes.length > 1) box.append(el("span", "badge b-more", t("buy.more", { n: item.routes.length - 1 })));
+  } else {
+    box.append(el("span", "badge b-x", t(routeCtx().bartersMissing ? "buy.noSale" : "buy.cannot")));
+  }
+  box.onmouseenter = () => showRoutePop(item, box);
+  box.onmouseleave = () => hideRoutePopSoon();
+  return box;
+}
+
+function renderTree() {
+  hideRoutePop();
+  const rows = treeRows(builder.build);
+  $("bTree").replaceChildren(el("h3", "b-h", t("build.slots")), ...rows.map((r) => {
+    const row = el("div", "b-row" + (r.path === builder.selPath ? " sel" : "") + (r.partId ? "" : " empty")
+      + (!r.partId && r.slot.required ? " missing" : ""));
+    row.style.paddingLeft = 8 + r.depth * 18 + "px";
+    row.tabIndex = 0;
+    row.setAttribute("role", "button");
+    const part = r.partId && builder.data.parts[r.partId];
+    const slotName = el("span", "b-slot", r.slot.name);
+    if (r.slot.required) slotName.append(el("span", "b-req", " *"));
+    row.append(slotName, partIcon(part, "b-icon"));
+    if (part) {
+      row.append(el("span", "b-name", part.name), firstBadge(part));
+      row.title = part.name;
+    } else {
+      row.append(el("span", "b-name muted", t("tree.empty", { n: r.slot.allowed.length })));
+    }
+    const pick = () => { builder.selPath = r.path; builder.pickSearch = ""; renderTree(); renderPick(); };
+    row.onclick = pick;
+    row.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(); } };
+    return row;
+  }), el("p", "note", t("build.requiredNote")));
+}
+
+function renderPick() {
+  const box = $("bPick");
+  const row = treeRows(builder.build).find((r) => r.path === builder.selPath);
+  if (!row) {
+    box.replaceChildren(el("h3", "b-h", t("parts.pickHint")));
+    return;
+  }
+  const current = builder.build[row.path];
+  const now = computeStats(builder.build);
+  const head = el("div", "b-pick-head");
+  head.append(el("h3", "b-h", t("parts.pickTitle", { slot: row.slot.name, n: row.slot.allowed.filter((id) => builder.data.parts[id]).length })));
+  const list = el("div", "b-list");
+  const search = el("input");
+  search.type = "search";
+  search.placeholder = t("build.pickSearch");
+  search.value = builder.pickSearch;
+  // 검색: 입력 칸은 그대로 두고 목록만 다시 그림 (한글 조합 중에 칸이 바뀌면 글자가 끊김)
+  search.oninput = () => { builder.pickSearch = search.value; fillPickList(list, row, current, now); };
+  const sort = el("select");
+  for (const [value, key] of [["buy", "home.sortBuy"], ["fav", "build.sortFav"], ["name", "home.sortName"], ["ergoDesc", "home.sortErgoDesc"],
+    ["ergoAsc", "home.sortErgoAsc"], ["recoilDesc", "home.sortRecoilDesc"], ["recoilAsc", "home.sortRecoilAsc"]]) {
+    const opt = el("option", "", t(key));
+    opt.value = value;
+    sort.append(opt);
+  }
+  sort.value = builder.pickSort;
+  sort.onchange = () => { builder.pickSort = sort.value; renderPick(); };
+  const only = el("label", "check");
+  const cb = el("input");
+  cb.type = "checkbox";
+  cb.checked = builder.pickOnlyBuyable;
+  cb.onchange = () => { builder.pickOnlyBuyable = cb.checked; renderPick(); };
+  only.append(cb, " " + t("home.onlyBuyable"));
+  const onlyFav = el("label", "check");
+  const fcb = el("input");
+  fcb.type = "checkbox";
+  fcb.checked = builder.pickOnlyFav;
+  fcb.onchange = () => { builder.pickOnlyFav = fcb.checked; renderPick(); };
+  onlyFav.append(fcb, " " + t("build.onlyFav"));
+  const tools = el("div", "b-pick-tools");
+  tools.append(sort, only, onlyFav);
+  head.append(search, tools);
+
+  box.replaceChildren(head, list);
+  fillPickList(list, row, current, now);
+}
+
+// 부품 목록만 그림 (검색·정렬·거르기 반영)
+function fillPickList(list, row, current, now) {
+  const words = builder.pickSearch.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  let options = row.slot.allowed.map((id) => builder.data.parts[id]).filter(Boolean).map((part) => {
+    const after = computeStats(withPart(row.path, part.id));
+    return { part, after, conflict: part.id === current ? null : conflictWith(row.path, part) };
+  });
+  options = options.filter(({ part }) => {
+    if (builder.pickOnlyBuyable && !NOW_STATES.includes(part.buy)) return false;
+    if (builder.pickOnlyFav && !partFavs().has(part.id)) return false;
+    const hay = part.name.toLowerCase() + " " + part.shortName.toLowerCase();
+    return words.every((w) => hay.includes(w));
+  });
+  const favs = partFavs();
+  const byName = (a, b) => a.part.name.localeCompare(b.part.name, window.LANG);
+  const sorters = {
+    buy: (a, b) => BUY_ORDER[a.part.buy] - BUY_ORDER[b.part.buy] || b.after.ergo - a.after.ergo || byName(a, b),
+    fav: (a, b) => favs.has(b.part.id) - favs.has(a.part.id) || BUY_ORDER[a.part.buy] - BUY_ORDER[b.part.buy] || byName(a, b),
+    name: byName,
+    ergoDesc: (a, b) => b.after.ergo - a.after.ergo || byName(a, b),
+    ergoAsc: (a, b) => a.after.ergo - b.after.ergo || byName(a, b),
+    recoilDesc: (a, b) => b.after.recoilV - a.after.recoilV || byName(a, b),
+    recoilAsc: (a, b) => a.after.recoilV - b.after.recoilV || byName(a, b),
+  };
+  options.sort(sorters[builder.pickSort]);
+  const rows = [];
+  if (!row.slot.required) {
+    const remove = el("div", "b-opt" + (current ? "" : " cur"));
+    remove.append(el("span", "b-opt-name", t("parts.remove")));
+    remove.onclick = () => choose(row.path, null);
+    rows.push(remove);
+  }
+  for (const o of options) rows.push(optionRow(row, o, now, current));
+  if (!options.length) rows.push(el("p", "note", t("home.empty")));
+  hideRoutePop();
+  list.replaceChildren(...rows);
+}
+
+function optionRow(row, o, now, current) {
+  const { part, after, conflict } = o;
+  const div = el("div", "b-opt" + (part.id === current ? " cur" : "") + (conflict ? " off" : ""));
+  div.title = part.name;
+  const info = el("div", "b-opt-info");
+  info.append(el("span", "b-opt-name", part.name));
+  const ergo = signedNum(part.ergo), recoil = signedNum(part.recoil);
+  // 부품 수치 줄: 좋아지는 값 초록, 나빠지는 값 빨강 (에르고는 +가 좋음, 반동은 -가 좋음). 무게는 색 없음
+  const statLine = el("span", "b-opt-stat");
+  const colored = (text, value, higherIsBetter) =>
+    el("b", value === 0 ? "" : ((value > 0) === higherIsBetter ? "up" : "down"), text);
+  statLine.append(...tNodes("parts.detail", {
+    ergo: colored(ergo, part.ergo, true),
+    recoil: colored(recoil + "%", part.recoil, false),
+    weight: el("span", "", part.weight + "kg"),
+  }));
+  info.append(statLine);
+  const preview = el("span", "b-opt-preview");
+  preview.append(previewPart("stats.ergo", now.ergo, after.ergo, true), previewPart("stats.recoilV", now.recoilV, after.recoilV, false));
+  info.append(preview);
+  if (conflict) info.append(el("span", "b-opt-conflict", t("parts.conflict", { name: conflict.name })));
+  div.append(partStar(part), partIcon(part, "b-icon big"), info, firstBadge(part));
+  // 끼운 부품을 한 번 더 누르면 빼기 (사용자 2026-12-01). 필수 자리도 뺄 수 있음 → 빈 필수 자리 경고가 뜸
+  const equipped = part.id === current;
+  div.onclick = () => { if (!conflict) choose(row.path, equipped ? null : part.id); };
+  if (equipped) {
+    div.title = part.name + "\n" + t("build.clickToRemove");
+    info.append(el("span", "b-opt-hint", t("build.clickToRemove")));
+  }
+  // 마우스를 올리면 위 게이지에 바뀔 만큼 미리 보기
+  div.onmouseenter = () => renderStats(after);
+  div.onmouseleave = () => renderStats();
+  return div;
+}
+
+// ---------- 부품 즐겨찾기 (별) ----------
+
+function partFavs() {
+  return new Set(builder.data.settings.partFavorites || []);
+}
+
+function partStar(part) {
+  const on = partFavs().has(part.id);
+  const star = el("button", "star inline" + (on ? " on" : ""));
+  star.append(starIcon(on));
+  star.type = "button";
+  star.title = t(on ? "home.favRemove" : "home.favAdd");
+  star.setAttribute("aria-label", star.title);
+  star.setAttribute("aria-pressed", String(on));
+  star.onclick = (e) => { e.stopPropagation(); togglePartFavorite(part.id, !on); };
+  star.onkeydown = (e) => e.stopPropagation();
+  return star;
+}
+
+function togglePartFavorite(id, on) {
+  // 바로 바꿔 보여 주고, 저장은 줄을 세움 (home.js 의 queueSave: 누른 순서대로)
+  const now = builder.data.settings.partFavorites || [];
+  builder.data.settings.partFavorites = on ? [...now.filter((x) => x !== id), id] : now.filter((x) => x !== id);
+  renderPick();
+  queueSave(async () => {
+    const saved = await api("/api/part-favorite", { id, on });
+    if (pendingSaves === 1 && builder.data) {
+      builder.data.settings = saved;
+      renderPick();
+    }
+  });
+}
+
+function previewPart(label, from, to, higherIsBetter) {
+  const span = el("span", "pv");
+  span.append(t(label) + " " + from + " → ");
+  const b = el("b", to === from ? "" : ((to > from) === higherIsBetter ? "up" : "down"), String(to));
+  span.append(b);
+  return span;
+}
+
+function choose(path, partId) {
+  hideRoutePop();
+  builder.build = withPart(path, partId);
+  renderStats();
+  renderTree();
+  renderPick();
+}
+
+// ---------- 시작 ----------
+
+$("bBack").onclick = () => { location.hash = ""; };
+$("bReset").onclick = () => { if (builder.data) resetBuild(); };
+$("bClear").onclick = () => { if (builder.data) clearBuild(); };

@@ -29,8 +29,8 @@
     "pickHint": "왼쪽에서 부품 자리를 누르세요",
     "pickTitle": "{slot} 고르기 ({n})",
     "remove": "빼기",
-    "detail": "에르고 {ergo} · 반동 {recoil}% · {weight}kg",
-    "conflict": "{name}와 같이 못 씀"
+    "detail": "에르고 {ergo} · 반동 {recoil} · {weight}",
+    "conflict": "같이 못 씀: {name}"
   },
   "buy": {
     "flea": "플리마켓",
@@ -54,32 +54,8 @@
     "groupLocked": "조건이 필요해요",
     "groupOther": "다른 방법",
     "getsLabel": "받는 것",
-    "costLabel": "내는 것"
-  },
-  "slot": {
-    "pistol_grip": "손잡이",
-    "stock": "개머리판",
-    "barrel": "총열",
-    "handguard": "핸드가드",
-    "muzzle": "총구",
-    "sight_rear": "가늠자",
-    "sight_front": "가늠쇠",
-    "scope": "조준경",
-    "magazine": "탄창",
-    "reciever": "리시버",
-    "charge": "장전 손잡이",
-    "tactical": "전술 장치",
-    "mount": "마운트",
-    "foregrip": "앞손잡이",
-    "gas_block": "가스 블록",
-    "bipod": "양각대",
-    "launcher": "유탄 발사기",
-    "flashlight": "손전등",
-    "equipment": "장비",
-    "catch": "멈치",
-    "hammer": "해머",
-    "trigger": "방아쇠",
-    "nvg": "야간 투시경"
+    "costLabel": "내는 것",
+    "showRoutes": "눌러서 구하는 법 전부 보기"
   },
   "data": {
     "usingSaved": "저장된 정보를 사용해요. ({time} 확인)",
@@ -121,7 +97,22 @@
   },
   "build": {
     "back": "← 홈",
-    "soon": "조립 화면은 다음 단계에서 만들어요."
+    "reset": "기본 모습으로",
+    "clear": "모두 비우기",
+    "notFound": "이 총을 찾을 수 없어요.",
+    "weight": "무게",
+    "fireRate": "연사 속도",
+    "capacity": "탄창 용량",
+    "vsBase": "기본 {diff}",
+    "summary": "끼운 부품 {n}개 · 지금 구할 수 있음 {now} · 조건 필요 {locked} · 다른 방법 {other}",
+    "slots": "부품 자리",
+    "requiredNote": "* 꼭 있어야 하는 자리. 줄을 누르면 오른쪽에서 부품을 골라요.",
+    "pickSearch": "부품 이름 검색",
+    "rpm": "{n}발/분",
+    "sortFav": "즐겨찾기 먼저",
+    "onlyFav": "즐겨찾기만",
+    "missingRequired": "⚠ 꼭 있어야 하는 자리 {n}곳이 비어 있어요. 게임에서는 이 상태로 총을 쓸 수 없어요.",
+    "clickToRemove": "끼워져 있음 · 한 번 더 누르면 빼요"
   },
   "footer": {
     "refresh": "다시 받기",

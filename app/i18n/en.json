@@ -29,8 +29,8 @@
     "pickHint": "Click a slot on the left",
     "pickTitle": "Choose {slot} ({n})",
     "remove": "Remove",
-    "detail": "Ergo {ergo} · Recoil {recoil}% · {weight}kg",
-    "conflict": "Can't use with {name}"
+    "detail": "Ergo {ergo} · Recoil {recoil} · {weight}",
+    "conflict": "Can't use with: {name}"
   },
   "buy": {
     "flea": "Flea Market",
@@ -54,32 +54,8 @@
     "groupLocked": "Needs a requirement",
     "groupOther": "Other ways",
     "getsLabel": "You get",
-    "costLabel": "You give"
-  },
-  "slot": {
-    "pistol_grip": "Pistol grip",
-    "stock": "Stock",
-    "barrel": "Barrel",
-    "handguard": "Handguard",
-    "muzzle": "Muzzle",
-    "sight_rear": "Rear sight",
-    "sight_front": "Front sight",
-    "scope": "Scope",
-    "magazine": "Magazine",
-    "reciever": "Receiver",
-    "charge": "Charging handle",
-    "tactical": "Tactical device",
-    "mount": "Mount",
-    "foregrip": "Foregrip",
-    "gas_block": "Gas block",
-    "bipod": "Bipod",
-    "launcher": "Launcher",
-    "flashlight": "Flashlight",
-    "equipment": "Equipment",
-    "catch": "Catch",
-    "hammer": "Hammer",
-    "trigger": "Trigger",
-    "nvg": "Night vision"
+    "costLabel": "You give",
+    "showRoutes": "Click to see all ways to get it"
   },
   "data": {
     "usingSaved": "Using saved data. (checked {time})",
@@ -121,7 +97,22 @@
   },
   "build": {
     "back": "← Home",
-    "soon": "The build screen comes in the next step."
+    "reset": "Default build",
+    "clear": "Remove all",
+    "notFound": "Couldn't find this gun.",
+    "weight": "Weight",
+    "fireRate": "Fire rate",
+    "capacity": "Magazine",
+    "vsBase": "default {diff}",
+    "summary": "{n} parts · available now {now} · needs a requirement {locked} · other ways {other}",
+    "slots": "Slots",
+    "requiredNote": "* Required slot. Click a row to choose a part on the right.",
+    "pickSearch": "Search parts",
+    "rpm": "{n} rpm",
+    "sortFav": "Favorites first",
+    "onlyFav": "Favorites only",
+    "missingRequired": "⚠ {n} required slot(s) empty. The gun can't be used in game like this.",
+    "clickToRemove": "Equipped · click again to remove"
   },
   "footer": {
     "refresh": "Refresh data",

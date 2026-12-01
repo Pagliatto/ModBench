@@ -84,6 +84,12 @@ main { flex: 1; overflow: auto; padding: 12px 16px; }
 .b-n { background: #2f343c; color: #c9d0d8; }  /* 제작·퀘스트 보상·인레이드 (회색) */
 .b-more { background: transparent; border: 1px solid var(--line-strong); color: var(--muted); cursor: help; }
 .badges { display: flex; flex-wrap: wrap; gap: 4px; }
+.badges.clickable { cursor: pointer; flex-wrap: nowrap; align-items: flex-start; gap: 6px; border-radius: 8px; padding: 2px; margin: -2px;
+                    border: 1px solid transparent; }
+.badge-list { display: flex; flex-wrap: wrap; gap: 4px; flex: 1; min-width: 0; }
+.badges.clickable:hover, .badges.clickable:focus-visible { border-color: var(--line-strong); background: rgba(255,255,255,.04); outline: none; }
+.info-icon { width: 16px; height: 16px; flex: none; display: block; color: var(--muted); margin-left: auto; margin-top: 2px; } /* 배지 첫 줄 글자 가운데와 맞춤 */
+.badges.clickable:hover .info-icon { color: var(--text); }
 
 /* 즐겨찾기 별 (그림이라 정확히 가운데) */
 .star { position: absolute; top: 10px; right: 10px; width: 28px; height: 28px; padding: 0; border-radius: 50%;
@@ -92,12 +98,88 @@ main { flex: 1; overflow: auto; padding: 12px 16px; }
 .star:hover { color: var(--gold); border-color: var(--gold); }
 .star.on { color: var(--gold); border-color: var(--gold); }
 .star-icon { width: 16px; height: 16px; display: block; flex: none; }
+.star.inline { position: static; flex: none; width: 26px; height: 26px; }  /* 부품 줄 맨 앞 별 */
 .chip.fav { display: inline-flex; align-items: center; justify-content: center; gap: 5px; color: #ffdb73; }
 .chip.fav .star-icon { width: 14px; height: 14px; }
 .chip.fav.on { background: rgba(255, 210, 63, .14); border-color: var(--gold); color: var(--gold); }
 
-/* 조립 화면 (자리만) */
-#build h2 { font-size: 18px; margin: 12px 0 4px; }
+/* 조립 화면 (사용자: 미세하지 않게 → 굵은 테두리·층 대비·고른 줄 민트) */
+.b-top { display: flex; gap: 10px; align-items: center; margin-bottom: 10px; }
+.b-top h2 { flex: 1; min-width: 0; margin: 0; font-size: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.b-grid { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 12px; align-items: start; }
+.b-left { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.b-gun { border-width: 2px; border-color: var(--line-strong); }
+/* 총 카드는 크기를 고정: 부품에 마우스를 옮길 때 글자 길이가 바뀌어도 흔들리지 않게 (사용자: 지진) */
+.b-gun-top { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); gap: 12px; align-items: center; height: 196px; }
+.b-photo { height: 130px; background: var(--bg); border-radius: 8px; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.b-photo img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.b-gauges { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+/* 게이지 줄 (게임 총 정보처럼): 이름 · 막대 · 값. 바뀌는 만큼은 줄무늬 */
+.g-row { display: grid; grid-template-columns: 70px 1fr 132px; grid-template-rows: 20px 14px; gap: 2px 8px; align-items: center; }
+/* 변화 전용 막대: 가운데 0, 좌우로 비율(%) */
+.d-row { display: contents; }
+.d-bar { position: relative; height: 10px; background: var(--bg); border: 1px solid var(--line); border-radius: 3px; }
+.d-mid { position: absolute; left: 50%; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: #c5ccd4; }
+.d-seg { position: absolute; top: 0; bottom: 0; }
+.d-seg.good { background: repeating-linear-gradient(135deg, #3fbf7f 0 4px, #1d5a3c 4px 8px); }
+.d-seg.bad { background: repeating-linear-gradient(135deg, #e05b5b 0 4px, #6a2525 4px 8px); }
+.d-pct { font-size: 11px; text-align: right; color: var(--muted); height: 14px; line-height: 14px; white-space: nowrap; }
+.g-label { font-size: 12px; font-weight: 700; color: #c5ccd4; }
+.g-bar { position: relative; height: 16px; background: var(--bg); border: 1px solid var(--line-strong); border-radius: 3px; overflow: hidden; }
+.g-fill { position: absolute; left: 0; top: 0; bottom: 0; background: #8d98a5; }
+.g-delta { position: absolute; top: 0; bottom: 0; }
+.g-delta.good { background: repeating-linear-gradient(135deg, #3fbf7f 0 4px, #1d5a3c 4px 8px); }
+.g-delta.bad { background: repeating-linear-gradient(135deg, #e05b5b 0 4px, #6a2525 4px 8px); }
+.g-value { font-size: 12px; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; height: 20px; line-height: 20px; }
+.g-value b { font-size: 15px; }
+.g-base { font-size: 11px; margin-left: 6px; }
+.g-info { display: flex; gap: 6px; flex-wrap: wrap; align-content: flex-start; height: 56px; }  /* 좁으면 두 줄 (높이 고정 = 안 흔들림) */
+.g-chip { font-size: 12px; color: var(--muted); background: var(--tile); border: 1px solid var(--line-strong); border-radius: 6px; padding: 3px 8px; white-space: nowrap; }
+.g-chip.w { min-width: 140px; } /* 무게 칸: +0.171 이 붙었다 빠져도 옆 칸이 안 밀리게 */
+.g-chip.cap { min-width: 96px; }
+.g-chip b { color: var(--text); }
+/* 좋아짐 초록 / 나빠짐 빨강 (게이지 값·변화 막대 글자·부품 수치 줄·미리보기) */
+.up { color: #6fe0a0 !important; } .down { color: #ff8f8f !important; }
+.b-sum { margin: 10px 0 0; padding: 6px 10px; border-left: 4px solid var(--mint); background: var(--mint-bg); border-radius: 0 6px 6px 0; }
+.b-h { margin: 0 0 8px; font-size: 14px; }
+.b-tree { padding: 10px 8px; }
+.b-row { display: flex; align-items: center; gap: 8px; min-height: 42px; padding: 4px 8px; border-radius: 6px; cursor: pointer;
+         border: 1px solid transparent; }
+.b-row + .b-row { border-top: 1px solid var(--line); }
+.b-row:hover { background: var(--tile-hover); }
+.b-row.sel { background: var(--mint-bg); border: 2px solid var(--mint); }
+.b-row.missing { background: rgba(240, 123, 123, .12); border: 2px solid #c25555; }  /* 비어 있는 필수 자리 */
+.b-row.missing .b-name { color: #ffb4b4; }
+.b-sum.warn-box { border-left-color: #f07b7b; background: rgba(240, 123, 123, .14); }
+.b-missing { display: block; margin-top: 4px; color: #ffb4b4; }
+.b-slot { width: 92px; flex: none; font-size: 12px; color: #c5ccd4; font-weight: 700; }
+.b-req { color: #ff8f8f; }
+.b-icon { width: 34px; height: 34px; flex: none; background: var(--bg); border: 1px solid var(--line); border-radius: 4px;
+          display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.b-icon.big { width: 42px; height: 42px; }
+.b-icon img { max-width: 100%; max-height: 100%; }
+.b-name { flex: 1; min-width: 0; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.b-name.muted { color: var(--muted); font-style: italic; }
+.b-badge { display: flex; gap: 3px; flex: none; max-width: 45%; }
+.b-badge .badge { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.b-pick { position: sticky; top: 0; max-height: calc(100vh - 150px); display: flex; flex-direction: column; border-width: 2px;
+          border-color: var(--line-strong); }
+.b-pick-head { display: flex; flex-direction: column; gap: 8px; padding-bottom: 8px; border-bottom: 2px solid var(--line-strong); }
+.b-pick-tools { display: flex; gap: 10px; align-items: center; color: var(--muted); font-size: 12px; }
+.b-pick-tools .check { display: flex; gap: 4px; align-items: center; }
+.b-list { overflow: auto; margin-top: 8px; display: flex; flex-direction: column; gap: 6px; }
+.b-opt { display: flex; gap: 8px; align-items: center; padding: 6px 8px; border: 1px solid var(--line-strong); border-radius: 8px;
+         background: var(--tile); cursor: pointer; }
+.b-opt:hover { border-color: var(--mint); }
+.b-opt.cur { border: 2px solid var(--mint); background: var(--mint-bg); }
+.b-opt.off { opacity: .45; cursor: not-allowed; }
+.b-opt-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.b-opt-name { font-size: 13px; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.b-opt-stat { font-size: 12px; color: var(--muted); }
+.b-opt-preview { font-size: 12px; display: flex; gap: 10px; flex-wrap: wrap; }
+.b-opt-conflict { font-size: 12px; color: #ff8f8f; }
+.b-opt-hint { font-size: 12px; color: var(--mint); font-weight: 700; }
+.b-opt .b-badge { flex-direction: column; align-items: flex-end; max-width: 40%; }
 
 /* 아래 데이터 줄 */
 .databar { display: flex; gap: 12px; align-items: center; padding: 6px 16px; background: var(--bar);

@@ -6,17 +6,32 @@
 실행: python -m app.server [--open] [--port 번호]
 """
 
-from flask import Flask, abort, jsonify, render_template, request
+from flask import Flask, abort, jsonify, render_template, request, url_for
 
-from app import catalog, i18n, settings, tarkov_api
+from app import catalog, i18n, paths, settings, tarkov_api
 
 HOST = "127.0.0.1"  # 이 PC 에서만 열림
 PORT = 8775
 APP_NAME = "ModBench"  # /api/state 대답으로 '우리 서버'인지 알아봄
 
 app = Flask(__name__)
+# 화면 파일(JS·CSS)은 매번 바뀌었는지 확인 (안 바뀌었으면 304 로 가볍게). 업데이트 뒤 옛 화면이 남지 않게
+app.config["SEND_FILE_MAX_AGE_DEFAULT"] = 0
 
 LOCAL_HOSTS = ("127.0.0.1", "localhost")
+
+
+@app.context_processor
+def static_versions():
+    """화면 파일 주소 끝에 ?v=<바뀐 시각> 을 붙임 → 파일이 바뀌면 주소가 달라져 브라우저가 옛 저장본을 못 씀
+    (프로그램 창 WebView2 도 화면 파일을 저장해 두기 때문, 업데이트 뒤 옛 화면 방지)"""
+    def static_url(filename: str) -> str:
+        try:
+            version = int((paths.APP_DIR / "static" / filename).stat().st_mtime)
+        except OSError:
+            version = 0
+        return url_for("static", filename=filename, v=version)
+    return {"static_url": static_url}
 
 
 @app.before_request
@@ -95,6 +110,17 @@ def api_home():
     return jsonify({**home_data, "maxPlayerLevel": catalog.max_player_level(), "data": tarkov_api.status(lang)})
 
 
+@app.route("/api/gun/<gun_id>")
+def api_gun(gun_id):
+    """조립 화면: 총 하나의 자리·부품·구하는 법"""
+    if not (0 < len(gun_id) <= 64 and gun_id.isalnum()):
+        abort(404)
+    detail = catalog.gun_detail(gun_id, _page_lang())
+    if detail is None:
+        abort(404)
+    return jsonify({**detail, "maxPlayerLevel": catalog.max_player_level(), "data": tarkov_api.status(_page_lang())})
+
+
 def _levels_view(saved: dict) -> dict:
     """저장 결과를 화면에 돌려줄 때도 데이터 범위로 맞춘 값으로 (홈 응답과 같게)"""
     return catalog.user_levels(saved, catalog.traders(_page_lang()), catalog.max_player_level())
@@ -135,6 +161,16 @@ def api_favorite():
     if not isinstance(gun_id, str) or not 0 < len(gun_id) <= 64 or not isinstance(on, bool):
         abort(400)
     return jsonify(_levels_view(settings.set_favorite(gun_id, on)))
+
+
+@app.post("/api/part-favorite")
+def api_part_favorite():
+    """부품 즐겨찾기 켜기/끄기 {"id": 부품id, "on": true/false}"""
+    body = _json_body()
+    part_id, on = body.get("id"), body.get("on")
+    if not isinstance(part_id, str) or not 0 < len(part_id) <= 64 or not isinstance(on, bool):
+        abort(400)
+    return jsonify(_levels_view(settings.set_favorite(part_id, on, key="partFavorites")))
 
 
 def serve(port: int = PORT) -> None:

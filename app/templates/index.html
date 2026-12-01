@@ -3,14 +3,14 @@
 <head>
   <meta charset="utf-8">
   <title>{{ t('app.title') }}</title>
-  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='icons/favicon.svg') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <link rel="icon" type="image/svg+xml" href="{{ static_url('icons/favicon.svg') }}">
+  <link rel="stylesheet" href="{{ static_url('style.css') }}">
   <script>window.I18N = {{ i18n|tojson }}; window.LANG = {{ lang|tojson }};</script>
 </head>
 <body>
   <header class="topbar">
     <a class="brand" href="#" id="brand" title="{{ t('home.toHome') }}">
-      <img src="{{ url_for('static', filename='icons/ModBench.svg') }}" alt="">
+      <img src="{{ static_url('icons/ModBench.svg') }}" alt="">
       <span class="word"><span class="mod">Mod</span><span class="bench">Bench</span></span>
     </a>
     <input id="search" class="search" type="search" placeholder="{{ t('home.searchPlaceholder') }}" autocomplete="off">
@@ -43,11 +43,29 @@
   </main>
 
   <main id="build" hidden>
-    <section class="card">
-      <button type="button" class="btn" id="backBtn">{{ t('build.back') }}</button>
-      <h2 id="buildTitle"></h2>
-      <p class="note">{{ t('build.soon') }}</p>
-    </section>
+    <div class="b-top">
+      <button type="button" class="btn" id="bBack">{{ t('build.back') }}</button>
+      <h2 id="bTitle"></h2>
+      <button type="button" class="btn" id="bReset">{{ t('build.reset') }}</button>
+      <button type="button" class="btn" id="bClear">{{ t('build.clear') }}</button>
+    </div>
+    <p class="note" id="bMsg"></p>
+    <div class="b-grid" id="bBody" hidden>
+      <div class="b-left">
+        <section class="card b-gun">
+          <div class="b-gun-top">
+            <div class="b-photo"><img id="bImg" alt=""></div>
+            <div class="b-gauges">
+              <div id="bStats"></div>
+              <div id="bInfo"></div>
+            </div>
+          </div>
+          <p class="b-sum" id="bSum"></p>
+        </section>
+        <section class="card b-tree" id="bTree"></section>
+      </div>
+      <section class="card b-pick" id="bPick"></section>
+    </div>
   </main>
 
   <footer class="databar">
@@ -56,7 +74,8 @@
     <span class="notice">{{ t('footer.notice') }}</span>
   </footer>
 
-  <script src="{{ url_for('static', filename='i18n.js') }}"></script>
-  <script src="{{ url_for('static', filename='home.js') }}"></script>
+  <script src="{{ static_url('i18n.js') }}"></script>
+  <script src="{{ static_url('home.js') }}"></script>
+  <script src="{{ static_url('builder.js') }}"></script>
 </body>
 </html>

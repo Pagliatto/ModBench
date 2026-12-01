@@ -4,6 +4,7 @@
 - traders     : 상인별 레벨 {"상인id": 레벨}  (없으면 1)
 - recent      : 최근 본 총 id (새것이 앞, 최대 RECENT_MAX개)
 - favorites   : 즐겨찾기한 총 id (누른 순서, 최대 FAVORITES_MAX개)
+- partFavorites : 즐겨찾기한 부품 id (조립 화면 부품 고르기의 별, 최대 PART_FAVORITES_MAX개)
 
 - 파일이 없으면 기본값으로 시작
 - 내용이 망가졌으면(JSON·글자 깨짐) 원본 그대로 옆에 settings.broken-<시각>.json 으로 보관한 뒤 기본값 (데이터를 버리지 않는 쪽)
@@ -23,6 +24,7 @@ SETTINGS_FILE = paths.USER_DIR / "settings.json"
 DEFAULT_PLAYER_LEVEL = 15  # 플리마켓이 열리는 레벨 (시제품과 같음). 처음 한 번만 쓰임
 RECENT_MAX = 6
 FAVORITES_MAX = 500  # 이상한 파일로 끝없이 커지지 않게 (총은 200개 정도)
+PART_FAVORITES_MAX = 3000  # 부품은 2,300개 정도
 MAX_LEVEL_GUARD = 1000  # 데이터가 없을 때 받아들이는 최대값 (이상한 숫자 거르기용)
 
 _lock = threading.Lock()
@@ -53,6 +55,7 @@ def _clean(raw) -> dict:
         },
         "recent": seen[:RECENT_MAX],
         "favorites": _id_list(raw.get("favorites"))[:FAVORITES_MAX],
+        "partFavorites": _id_list(raw.get("partFavorites"))[:PART_FAVORITES_MAX],
     }
 
 
@@ -125,14 +128,14 @@ def add_recent(gun_id: str) -> dict:
         return cleaned
 
 
-def set_favorite(gun_id: str, on: bool) -> dict:
-    """즐겨찾기 켜기/끄기 (켜면 맨 뒤에 붙음)"""
+def set_favorite(gun_id: str, on: bool, key: str = "favorites") -> dict:
+    """즐겨찾기 켜기/끄기 (켜면 맨 뒤에 붙음). key: favorites(총) / partFavorites(부품)"""
     with _lock:
         current = _load_unlocked()
-        favorites = [g for g in current["favorites"] if g != gun_id]
+        favorites = [g for g in current[key] if g != gun_id]
         if on:
             favorites.append(gun_id)
-        current["favorites"] = favorites
+        current[key] = favorites
         cleaned = _clean(current)
         _write(cleaned)
         return cleaned

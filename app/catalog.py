@@ -322,3 +322,115 @@ def trader_names(lang: str | None = None) -> dict:
 def max_player_level() -> int:
     value = _data().get("maxPlayerLevel")
     return value if isinstance(value, int) and value > 0 else settings.MAX_LEVEL_GUARD
+
+
+# ---------- 조립 화면: 총 하나 ----------
+
+def _slots(item: dict, names, items: dict) -> list:
+    """부품 자리 목록 (dev 자리 이름 그대로, 끼울 수 있는 부품은 우리 아이템 목록에 있는 것만)"""
+    out = []
+    for slot in (item.get("properties") or {}).get("slots") or ():
+        if not isinstance(slot, dict) or not isinstance(slot.get("id"), str):
+            continue
+        allowed = ((slot.get("filters") or {}).get("allowedItems") or []) if isinstance(slot.get("filters"), dict) else []
+        out.append({
+            "id": slot["id"],
+            "name": names(slot.get("name") or slot.get("nameId") or ""),
+            "required": slot.get("required") is True,
+            "allowed": [iid for iid in allowed if isinstance(iid, str) and iid in items and "mods" in (items[iid].get("types") or ())],
+        })
+    return out
+
+
+def _list(value) -> list:
+    return [v for v in value if isinstance(v, str)] if isinstance(value, list) else []
+
+
+def _num(value, default=0):
+    return value if isinstance(value, (int, float)) and not isinstance(value, bool) else default
+
+
+def gun_detail(gun_id: str, lang: str | None = None) -> dict | None:
+    """조립 화면에 필요한 것 전부: 총 기본 수치·자리, 끼울 수 있는 부품(자리 나무를 따라 닿는 것만)과
+    부품마다 수치·같이 못 씀·구하는 법, 기본 프리셋의 부품 목록. 총이 아니거나 기본 프리셋이 없으면 None"""
+    data = _data()
+    items = data["items"]
+    gun = items.get(gun_id)
+    preset = items.get(((gun or {}).get("properties") or {}).get("defaultPreset") or "")
+    if not gun or "gun" not in (gun.get("types") or ()) or not preset:
+        return None
+    names = tarkov_api.Translator("items", lang)
+    trader_list = traders(lang)
+    user = user_levels(settings.load(), trader_list, max_player_level())
+    flea = data.get("fleaMarket") or {}
+    quests = done_quests()
+    trades = barter_index() or {}
+    crafts, rewards = craft_index(), reward_index()
+
+    parts, queue = {}, [gun_id]
+    seen = {gun_id}
+    gun_slots = None
+    while queue:  # 자리 나무를 따라 닿는 부품만 모음 (M4A1 은 약 600개)
+        item_id = queue.pop()
+        slots = _slots(items[item_id], names, items)
+        if item_id == gun_id:
+            gun_slots = slots
+        else:
+            part = items[item_id]
+            routes = obtain_routes(sources=[part], barters=trades.get(item_id, []), crafts=crafts.get(item_id, []),
+                                   rewards=rewards.get(item_id, []), raids=[], flea_item=part, user=user, flea=flea,
+                                   quests=quests)
+            props = part.get("properties") or {}
+            parts[item_id] = {
+                "id": item_id,
+                "name": names(part.get("name", "")),
+                "shortName": names(part.get("shortName", "")),
+                "icon": part.get("iconLink") or part.get("gridImageLink"),
+                # 원래 값 그대로 (더한 뒤 화면에서 반올림: 먼저 반올림하면 합계가 틀림, 예 0.064kg)
+                "ergo": _num(part.get("ergonomicsModifier")),
+                "recoil": _num(part.get("recoilModifier")),  # % 숫자 (예 -5 = -5%)
+                "weight": _num(part.get("weight")),
+                "capacity": props.get("capacity") if isinstance(props.get("capacity"), int) else None,
+                "categories": _list(part.get("categories")),
+                "conflicts": {"items": _list(part.get("conflictingItems")),
+                              "slots": _list(part.get("conflictingSlotIds")),
+                              "categories": _list(part.get("conflictingCategories"))},
+                "slots": slots,
+                "routes": routes,
+                "buy": summary(routes),
+            }
+        for slot in slots:
+            for iid in slot["allowed"]:
+                if iid not in seen:
+                    seen.add(iid)
+                    queue.append(iid)
+
+    default = []
+    for c in preset.get("containsItems") or ():
+        iid = c.get("item", {}).get("id") if isinstance(c.get("item"), dict) else c.get("item")
+        if isinstance(iid, str) and iid != gun_id:
+            default.append(iid)
+    gp = gun.get("properties") or {}
+    stats = preset.get("properties") or {}
+    return {
+        "gun": {
+            "id": gun_id,
+            "name": names(gun.get("name", "")),
+            "image": preset.get("image512pxLink") or preset.get("gridImageLink") or gun.get("gridImageLink"),
+            "ergo": _num(gp.get("ergonomics")),
+            "recoilV": _num(gp.get("recoilVertical")),
+            "recoilH": _num(gp.get("recoilHorizontal")),
+            "weight": _num(gun.get("weight")),
+            "fireRate": gp.get("fireRate") if isinstance(gp.get("fireRate"), int) else None,
+            "slots": gun_slots or [],
+            # dev 기본 프리셋 수치 (계산이 맞는지 화면에서 비교·시험용)
+            "presetStats": {"ergo": stats.get("ergonomics"), "recoilV": stats.get("recoilVertical"),
+                            "recoilH": stats.get("recoilHorizontal")},
+        },
+        "parts": parts,
+        "defaultParts": default,
+        "traders": trader_list,
+        "names": route_names([{"routes": p["routes"]} for p in parts.values()], names, lang),
+        "settings": user,
+        "bartersMissing": barter_index() is None,
+    }

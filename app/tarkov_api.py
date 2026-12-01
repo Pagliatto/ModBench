@@ -41,7 +41,7 @@ META_FILE = CACHE_DIR / "_meta.json"
 CHECK_HOURS = 1  # 이 시간마다 바뀐 게 있는지 확인
 # 저장 모양 번호: 남기는 칸(KEEP_ITEM_FIELDS 등)을 바꾸면 1 올림 → 옛 저장본은 ETag 없이 한 번 새로 받음
 # (안 올리면 서버는 '그대로예요(304)'라고 해서 새 칸이 영영 안 들어옴)
-CACHE_VERSION = 5  # 3: maxPlayerLevel / 4: barters / 5: crafts·tasks·hideout·maps 이름·questItems
+CACHE_VERSION = 6  # 3: maxPlayerLevel / 4: barters / 5: crafts·tasks·hideout·maps 이름·questItems / 6: 자리 이름
 TIMEOUT_SECONDS = 60
 
 DATA_FILES = [
@@ -150,7 +150,9 @@ def _compact(name: str, data):
     kind, _, lang = name.partition("_")
     suffixes = KEEP_NAME_SUFFIXES.get(kind)
     if lang and suffixes:
-        return {key: value for key, value in data.items() if key.endswith(suffixes)}
+        # 아이템 이름 + (items 만) 부품 자리 이름 키(MOD_PISTOL_GRIP 처럼 띄어쓰기 없는 키)
+        return {key: value for key, value in data.items()
+                if key.endswith(suffixes) or (kind == "items" and " " not in key)}
     return data
 
 
