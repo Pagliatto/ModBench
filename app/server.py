@@ -15,6 +15,8 @@ PORT = 8775
 APP_NAME = "ModBench"  # /api/state 대답으로 '우리 서버'인지 알아봄
 
 app = Flask(__name__)
+# 화면 파일(JS·CSS)은 매번 바뀌었는지 확인 (안 바뀌었으면 304 로 가볍게). 업데이트 뒤 옛 화면이 남지 않게
+app.config["SEND_FILE_MAX_AGE_DEFAULT"] = 0
 
 LOCAL_HOSTS = ("127.0.0.1", "localhost")
 

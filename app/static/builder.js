@@ -187,6 +187,29 @@ const GAUGES = [
   { key: "recoilH", label: "stats.recoilH", max: 700, higherIsBetter: false },
 ];
 
+const DELTA_FULL = 25; // 변화 막대 한쪽 끝이 뜻하는 비율 (%)
+
+function deltaBar(from, to, higherIsBetter) {
+  const line = el("div", "d-row");
+  const bar = el("div", "d-bar");
+  bar.append(el("div", "d-mid"));
+  const pctChange = from ? ((to - from) / Math.abs(from)) * 100 : 0;
+  const label = el("span", "d-pct");
+  if (Math.abs(pctChange) >= 0.05) {
+    const good = (to > from) === higherIsBetter;
+    const width = Math.min(Math.abs(pctChange), DELTA_FULL) / DELTA_FULL * 50; // 막대 절반 = DELTA_FULL%
+    const seg = el("div", "d-seg " + (good ? "good" : "bad"));
+    seg.style.width = width + "%";
+    seg.style.left = (pctChange > 0 ? 50 : 50 - width) + "%";
+    bar.append(seg);
+    const over = Math.abs(pctChange) > DELTA_FULL ? (pctChange > 0 ? " ▶" : " ◀") : "";
+    label.className += " " + (good ? "up" : "down");
+    label.textContent = signedNum(pctChange, 1) + "%" + over;
+  }
+  line.append(el("span", ""), bar, label);
+  return line;
+}
+
 // 수치 그리기. preview 가 있으면(부품 고르기에서 마우스를 올린 부품) 지금 → 바뀔 값을 줄무늬로 보여 줌
 function renderStats(preview) {
   const now = computeStats(builder.build), base = builder.base;
@@ -214,6 +237,10 @@ function renderStats(preview) {
       if (diff) value.append(el("span", "g-base " + ((diff > 0) === g.higherIsBetter ? "up" : "down"), t("build.vsBase", { diff: signedNum(diff) })));
     }
     row.append(el("span", "g-label", t(g.label)), bar, value);
+    // 변화 전용 막대 (사용자 고름 ①): 가운데 0, 길이 = 바뀌는 비율(%), 한쪽 끝 = ±DELTA_FULL%.
+    // 마우스를 올린 부품이 있으면 지금 → 그 부품, 없으면 기본 → 지금
+    const from = preview ? cur : base[g.key], to = preview ? next : cur;
+    row.append(deltaBar(from, to, g.higherIsBetter));
     return row;
   }));
   // 크게 안 바뀌는 수치는 따로 한 줄 (무게는 바뀌는 만큼 표시)

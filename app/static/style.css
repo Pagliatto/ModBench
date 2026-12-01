@@ -107,7 +107,15 @@ main { flex: 1; overflow: auto; padding: 12px 16px; }
 .b-photo img { max-width: 100%; max-height: 100%; object-fit: contain; }
 .b-gauges { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 /* 게이지 줄 (게임 총 정보처럼): 이름 · 막대 · 값. 바뀌는 만큼은 줄무늬 */
-.g-row { display: grid; grid-template-columns: 70px 1fr 120px; gap: 8px; align-items: center; }
+.g-row { display: grid; grid-template-columns: 70px 1fr 120px; gap: 3px 8px; align-items: center; }
+/* 변화 전용 막대: 가운데 0, 좌우로 비율(%) */
+.d-row { display: contents; }
+.d-bar { position: relative; height: 10px; background: var(--bg); border: 1px solid var(--line); border-radius: 3px; }
+.d-mid { position: absolute; left: 50%; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: #c5ccd4; }
+.d-seg { position: absolute; top: 0; bottom: 0; }
+.d-seg.good { background: repeating-linear-gradient(135deg, #3fbf7f 0 4px, #1d5a3c 4px 8px); }
+.d-seg.bad { background: repeating-linear-gradient(135deg, #e05b5b 0 4px, #6a2525 4px 8px); }
+.d-pct { font-size: 11px; text-align: right; color: var(--muted); }
 .g-label { font-size: 12px; font-weight: 700; color: #c5ccd4; }
 .g-bar { position: relative; height: 16px; background: var(--bg); border: 1px solid var(--line-strong); border-radius: 3px; overflow: hidden; }
 .g-fill { position: absolute; left: 0; top: 0; bottom: 0; background: #8d98a5; }
