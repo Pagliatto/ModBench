@@ -121,8 +121,8 @@ let routePopTimer = null;
 routePop.onmouseenter = () => clearTimeout(routePopTimer);
 routePop.onmouseleave = () => hideRoutePopSoon();
 
-function popSection(title, routes) {
-  const sec = el("section", "rp-sec");
+function popSection(title, routes, kind) {
+  const sec = el("section", "rp-sec " + kind); // now / locked / other → 머리줄 색
   sec.append(el("h4", "", title));
   for (const r of routes) {
     const d = describeRoute(r);
@@ -148,15 +148,15 @@ function showRoutePop(gun, anchor) {
   clearTimeout(routePopTimer);
   routePop.scrollTop = 0;
   const groups = [
-    ["buy.groupNow", gun.routes.filter((r) => r.ready === true)],
-    ["buy.groupLocked", gun.routes.filter((r) => r.ready === false)],
-    ["buy.groupOther", gun.routes.filter((r) => r.ready == null)],
+    ["buy.groupNow", gun.routes.filter((r) => r.ready === true), "now"],
+    ["buy.groupLocked", gun.routes.filter((r) => r.ready === false), "locked"],
+    ["buy.groupOther", gun.routes.filter((r) => r.ready == null), "other"],
   ].filter(([, list]) => list.length);
   routePop.replaceChildren(el("div", "rp-title", gun.name));
   if (!groups.length) {
     routePop.append(el("p", "rp-note", t(state.data.bartersMissing ? "buy.barterUnknown" : "buy.cannotHint")));
   }
-  for (const [key, list] of groups) routePop.append(popSection(t(key), list));
+  for (const [key, list, kind] of groups) routePop.append(popSection(t(key), list, kind));
   routePop.hidden = false;
   // 배지 줄 바로 아래에, 화면 밖으로 나가면 위로·안쪽으로
   const a = anchor.getBoundingClientRect();
