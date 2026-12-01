@@ -35,7 +35,7 @@ META_FILE = CACHE_DIR / "_meta.json"
 CHECK_HOURS = 1  # 이 시간마다 바뀐 게 있는지 확인
 # 저장 모양 번호: 남기는 칸(KEEP_ITEM_FIELDS 등)을 바꾸면 1 올림 → 옛 저장본은 ETag 없이 한 번 새로 받음
 # (안 올리면 서버는 '그대로예요(304)'라고 해서 새 칸이 영영 안 들어옴)
-CACHE_VERSION = 2
+CACHE_VERSION = 3  # 3: playerLevels → maxPlayerLevel 추가
 TIMEOUT_SECONDS = 60
 
 DATA_FILES = [
@@ -114,6 +114,8 @@ def _compact(name: str, data):
             "items": items,
             "itemCategories": data.get("itemCategories") or {},
             "fleaMarket": {key: flea.get(key) for key in ("minPlayerLevel", "enabled")},
+            # 캐릭터 최고 레벨 (레벨 입력 칸의 끝). 경험치 표 길이 = 레벨 수
+            "maxPlayerLevel": len(data.get("playerLevels") or []) or None,
         }
     kind, _, lang = name.partition("_")
     suffixes = KEEP_NAME_SUFFIXES.get(kind)
@@ -261,25 +263,25 @@ def _usable(name: str) -> bool:
         return False
 
 
-def status() -> dict:
-    """화면 아래 줄용 상태: 안내 문장·받는 중인지·실패했는지·마지막 확인 시각"""
+def status(lang: str | None = None) -> dict:
+    """화면 아래 줄용 상태: 안내 문장(화면 언어)·받는 중인지·실패했는지·마지막 확인 시각"""
     meta = _read_meta()
-    return {"message": data_message(), "updating": _updating, "failed": update_failed(),
-            "checked_at": meta["checked_at"] or None}
+    return {"message": data_message(lang), "updating": _updating, "failed": update_failed(),
+            "checked_at": meta["checked_at"] or None, "revision": _revision}
 
 
-def data_message() -> str:
+def data_message(lang: str | None = None) -> str:
     meta = _read_meta()
     if _updating:
-        return i18n.t("data.updating")
+        return i18n.t("data.updating", lang)
     if not _all_saved():
-        return i18n.t("data.noData", error=_last_error or i18n.t("common.unknownError"))
+        return i18n.t("data.noData", lang, error=_last_error or i18n.t("common.unknownError", lang))
     if _last_error:
-        return i18n.t("data.checkFailed", error=_last_error, time=_time_text(meta["checked_at"]))
+        return i18n.t("data.checkFailed", lang, error=_last_error, time=_time_text(meta["checked_at"]))
     if time.time() < meta["next_try"]:
         minutes = int((meta["next_try"] - time.time()) // 60) + 1
-        return i18n.t("data.retryLater", minutes=minutes, time=_time_text(meta["checked_at"]))
-    return i18n.t("data.usingSaved", time=_time_text(meta["checked_at"]))
+        return i18n.t("data.retryLater", lang, minutes=minutes, time=_time_text(meta["checked_at"]))
+    return i18n.t("data.usingSaved", lang, time=_time_text(meta["checked_at"]))
 
 
 def update_all(force: bool = False) -> str:

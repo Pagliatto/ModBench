@@ -8,7 +8,7 @@
 
 from flask import Flask, abort, jsonify, render_template, request
 
-from app import i18n, tarkov_api
+from app import catalog, i18n, settings, tarkov_api
 
 HOST = "127.0.0.1"  # 이 PC 에서만 열림
 PORT = 8775
@@ -52,19 +52,89 @@ def api_state():
 @app.route("/api/data")
 def api_data():
     """tarkov.dev 데이터 상태 (화면 아래 줄: 언제 받았나·받는 중·실패 안내)"""
-    return jsonify(tarkov_api.status())
+    return jsonify(tarkov_api.status(_page_lang()))
 
 
 @app.post("/api/data/refresh")
 def api_data_refresh():
     """'다시 받기' 버튼: 시간 간격을 무시하고 지금 확인 (끝날 때까지 기다림)"""
-    if request.get_json(silent=True) is None:  # 다른 사이트의 단순 폼 전송은 JSON 이 아님 → 거절
-        abort(400)
+    _json_body()
     try:
-        message = tarkov_api.update_all(force=True)
-    except tarkov_api.DataError as error:
-        return jsonify({**tarkov_api.status(), "message": str(error)}), 503
-    return jsonify({**tarkov_api.status(), "message": message})
+        tarkov_api.update_all(force=True)
+    except tarkov_api.DataError:
+        return jsonify(tarkov_api.status(_page_lang())), 503  # 안내 문장은 status 가 화면 언어로 만듦
+    return jsonify(tarkov_api.status(_page_lang()))
+
+
+def _json_body() -> dict:
+    """POST 본문은 JSON 사전만 (다른 사이트의 단순 폼 전송 막기)"""
+    body = request.get_json(silent=True)
+    if not isinstance(body, dict):
+        abort(400)
+    return body
+
+
+@app.errorhandler(tarkov_api.DataError)
+def data_error(error):
+    """데이터가 없을 때: 안내는 화면 언어로 (DataError 문장은 윈도우 언어라 쓰지 않음)"""
+    status = tarkov_api.status(_page_lang())
+    return jsonify({"error": status["message"], "data": status}), 503
+
+
+@app.errorhandler(settings.SettingsReadError)
+def settings_error(error):
+    """설정 파일이 잠겨 못 읽음: 기본값으로 덮어쓰지 않고 안내만"""
+    return jsonify({"error": i18n.t("settings.readFailed", _page_lang())}), 503
+
+
+@app.route("/api/home")
+def api_home():
+    """홈 화면 한 번에: 총 목록·종류·상인·내 설정(데이터 범위로 맞춘 값)·데이터 상태"""
+    lang = _page_lang()
+    home_data = catalog.guns(lang)
+    return jsonify({**home_data, "maxPlayerLevel": catalog.max_player_level(), "data": tarkov_api.status(lang)})
+
+
+def _levels_view(saved: dict) -> dict:
+    """저장 결과를 화면에 돌려줄 때도 데이터 범위로 맞춘 값으로 (홈 응답과 같게)"""
+    return catalog.user_levels(saved, catalog.traders(_page_lang()), catalog.max_player_level())
+
+
+@app.post("/api/settings")
+def api_settings():
+    """레벨 저장. 데이터의 범위(최고 레벨·상인 레벨 수) 안으로만 받음"""
+    body = _json_body()
+    changes = {}
+    max_level = catalog.max_player_level()
+    trader_max = {t["id"]: t["maxLevel"] for t in catalog.traders()}
+    level = body.get("playerLevel")
+    if isinstance(level, int) and not isinstance(level, bool) and 1 <= level <= max_level:
+        changes["playerLevel"] = level
+    if isinstance(body.get("traders"), dict):
+        changes["traders"] = {
+            tid: lv for tid, lv in body["traders"].items()
+            if tid in trader_max and isinstance(lv, int) and not isinstance(lv, bool) and 1 <= lv <= trader_max[tid]
+        }
+    return jsonify(_levels_view(settings.update(changes)))
+
+
+@app.post("/api/recent")
+def api_recent():
+    """최근 본 총에 넣기 (홈의 '최근 본 총' 줄)"""
+    gun_id = _json_body().get("id")
+    if not isinstance(gun_id, str) or not 0 < len(gun_id) <= 64:
+        abort(400)
+    return jsonify(_levels_view(settings.add_recent(gun_id)))
+
+
+@app.post("/api/favorite")
+def api_favorite():
+    """즐겨찾기 켜기/끄기 {"id": 총id, "on": true/false}"""
+    body = _json_body()
+    gun_id, on = body.get("id"), body.get("on")
+    if not isinstance(gun_id, str) or not 0 < len(gun_id) <= 64 or not isinstance(on, bool):
+        abort(400)
+    return jsonify(_levels_view(settings.set_favorite(gun_id, on)))
 
 
 def serve(port: int = PORT) -> None:
