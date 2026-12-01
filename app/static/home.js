@@ -111,8 +111,19 @@ function routeBadges(gun) {
     }
     if (routes.length > shown.length) box.append(el("span", "badge b-more", t("buy.more", { n: routes.length - shown.length })));
   }
-  box.onmouseenter = () => showRoutePop(gun, box);
-  box.onmouseleave = () => hideRoutePopSoon();
+  // 홈 카드: 누르면 팝업 (마우스만 올려도 뜨면 카드가 촘촘해서 너무 자주 뜸 — 사용자 2026-12-01)
+  box.classList.add("clickable");
+  box.append(el("span", "badge b-info", "ⓘ"));
+  box.tabIndex = 0;
+  box.setAttribute("role", "button");
+  box.title = t("buy.showRoutes");
+  const toggle = (e) => {
+    e.stopPropagation(); // 카드(총 열기)로 넘어가지 않게
+    if (routePopOwner === box && !routePop.hidden) hideRoutePop();
+    else showRoutePop(gun, box, true);
+  };
+  box.onclick = toggle;
+  box.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(e); } };
   return box;
 }
 
@@ -124,7 +135,10 @@ document.body.append(routePop);
 // 배지에서 팝업으로 마우스를 옮기는 동안은 닫지 않음 (긴 목록은 팝업 안에서 스크롤)
 let routePopTimer = null;
 routePop.onmouseenter = () => clearTimeout(routePopTimer);
-routePop.onmouseleave = () => hideRoutePopSoon();
+routePop.onmouseleave = () => { if (!routePopSticky) hideRoutePopSoon(); };
+let routePopSticky = false; // 눌러서 연 팝업은 마우스를 떼도 그대로 (다시 누르기·바깥 누르기·Esc·스크롤로 닫힘)
+let routePopOwner = null;
+routePop.onclick = (e) => e.stopPropagation();
 
 function popSection(title, routes, kind) {
   const sec = el("section", "rp-sec " + kind); // now / locked / other → 머리줄 색
@@ -149,7 +163,9 @@ function popLine(label, values) {
   return line;
 }
 
-function showRoutePop(gun, anchor) {
+function showRoutePop(gun, anchor, sticky = false) {
+  routePopSticky = sticky;
+  routePopOwner = anchor;
   clearTimeout(routePopTimer);
   routePop.scrollTop = 0;
   const groups = [
@@ -175,11 +191,14 @@ function showRoutePop(gun, anchor) {
 }
 
 function hideRoutePop() {
+  routePopSticky = false;
+  routePopOwner = null;
   clearTimeout(routePopTimer);
   routePop.hidden = true;
 }
 
 function hideRoutePopSoon() {
+  if (routePopSticky) return;
   clearTimeout(routePopTimer);
   routePopTimer = setTimeout(hideRoutePop, 200);
 }
@@ -480,7 +499,10 @@ $("search").oninput = (e) => {
 $("sort").onchange = (e) => { state.sort = e.target.value; if (state.data) renderGrid(); };
 $("onlyBuyable").onchange = (e) => { state.onlyBuyable = e.target.checked; if (state.data) renderGrid(); };
 $("levelsBtn").onclick = () => toggleLevels();
-document.addEventListener("click", (e) => { if (!e.target.closest(".levels")) toggleLevels(false); });
+document.addEventListener("click", (e) => {
+  if (!e.target.closest(".levels")) toggleLevels(false);
+  if (routePopSticky && !e.target.closest(".route-pop")) hideRoutePop(); // 눌러서 연 팝업은 바깥을 누르면 닫힘
+});
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") { toggleLevels(false); hideRoutePop(); } });
 $("brand").onclick = (e) => { e.preventDefault(); location.hash = ""; };
 $("refreshBtn").onclick = refreshData;

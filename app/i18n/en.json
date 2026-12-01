@@ -54,7 +54,8 @@
     "groupLocked": "Needs a requirement",
     "groupOther": "Other ways",
     "getsLabel": "You get",
-    "costLabel": "You give"
+    "costLabel": "You give",
+    "showRoutes": "Click to see all ways to get it"
   },
   "data": {
     "usingSaved": "Using saved data. (checked {time})",
