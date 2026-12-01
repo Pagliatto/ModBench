@@ -30,7 +30,7 @@
     "pickTitle": "Choose {slot} ({n})",
     "remove": "Remove",
     "detail": "Ergo {ergo} · Recoil {recoil}% · {weight}kg",
-    "conflict": "Can't use with {name}"
+    "conflict": "Can't use with: {name}"
   },
   "buy": {
     "flea": "Flea Market",
@@ -55,31 +55,6 @@
     "groupOther": "Other ways",
     "getsLabel": "You get",
     "costLabel": "You give"
-  },
-  "slot": {
-    "pistol_grip": "Pistol grip",
-    "stock": "Stock",
-    "barrel": "Barrel",
-    "handguard": "Handguard",
-    "muzzle": "Muzzle",
-    "sight_rear": "Rear sight",
-    "sight_front": "Front sight",
-    "scope": "Scope",
-    "magazine": "Magazine",
-    "reciever": "Receiver",
-    "charge": "Charging handle",
-    "tactical": "Tactical device",
-    "mount": "Mount",
-    "foregrip": "Foregrip",
-    "gas_block": "Gas block",
-    "bipod": "Bipod",
-    "launcher": "Launcher",
-    "flashlight": "Flashlight",
-    "equipment": "Equipment",
-    "catch": "Catch",
-    "hammer": "Hammer",
-    "trigger": "Trigger",
-    "nvg": "Night vision"
   },
   "data": {
     "usingSaved": "Using saved data. (checked {time})",
@@ -121,7 +96,17 @@
   },
   "build": {
     "back": "← Home",
-    "soon": "The build screen comes in the next step."
+    "reset": "Default build",
+    "clear": "Remove all",
+    "notFound": "Couldn't find this gun.",
+    "weight": "Weight",
+    "fireRate": "Fire rate",
+    "capacity": "Magazine",
+    "vsBase": "{diff} vs default",
+    "summary": "{n} parts · available now {now} · needs a requirement {locked} · other ways {other}",
+    "slots": "Slots",
+    "requiredNote": "* Required slot. Click a row to choose a part on the right.",
+    "pickSearch": "Search parts"
   },
   "footer": {
     "refresh": "Refresh data",

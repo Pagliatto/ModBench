@@ -43,11 +43,24 @@
   </main>
 
   <main id="build" hidden>
-    <section class="card">
-      <button type="button" class="btn" id="backBtn">{{ t('build.back') }}</button>
-      <h2 id="buildTitle"></h2>
-      <p class="note">{{ t('build.soon') }}</p>
-    </section>
+    <div class="b-top">
+      <button type="button" class="btn" id="bBack">{{ t('build.back') }}</button>
+      <h2 id="bTitle"></h2>
+      <button type="button" class="btn" id="bReset">{{ t('build.reset') }}</button>
+      <button type="button" class="btn" id="bClear">{{ t('build.clear') }}</button>
+    </div>
+    <p class="note" id="bMsg"></p>
+    <div class="b-grid" id="bBody" hidden>
+      <div class="b-left">
+        <section class="card b-gun">
+          <div class="b-photo"><img id="bImg" alt=""></div>
+          <div class="b-stats" id="bStats"></div>
+          <p class="b-sum" id="bSum"></p>
+        </section>
+        <section class="card b-tree" id="bTree"></section>
+      </div>
+      <section class="card b-pick" id="bPick"></section>
+    </div>
   </main>
 
   <footer class="databar">
@@ -58,5 +71,6 @@
 
   <script src="{{ url_for('static', filename='i18n.js') }}"></script>
   <script src="{{ url_for('static', filename='home.js') }}"></script>
+  <script src="{{ url_for('static', filename='builder.js') }}"></script>
 </body>
 </html>

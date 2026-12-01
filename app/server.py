@@ -95,6 +95,17 @@ def api_home():
     return jsonify({**home_data, "maxPlayerLevel": catalog.max_player_level(), "data": tarkov_api.status(lang)})
 
 
+@app.route("/api/gun/<gun_id>")
+def api_gun(gun_id):
+    """조립 화면: 총 하나의 자리·부품·구하는 법"""
+    if not (0 < len(gun_id) <= 64 and gun_id.isalnum()):
+        abort(404)
+    detail = catalog.gun_detail(gun_id, _page_lang())
+    if detail is None:
+        abort(404)
+    return jsonify({**detail, "maxPlayerLevel": catalog.max_player_level(), "data": tarkov_api.status(_page_lang())})
+
+
 def _levels_view(saved: dict) -> dict:
     """저장 결과를 화면에 돌려줄 때도 데이터 범위로 맞춘 값으로 (홈 응답과 같게)"""
     return catalog.user_levels(saved, catalog.traders(_page_lang()), catalog.max_player_level())

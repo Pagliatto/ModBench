@@ -50,16 +50,21 @@ function el(tag, cls, text) {
   return node;
 }
 
+// 구하는 법 이름 사전: 조립 화면이 열려 있으면 그 총의 데이터, 아니면 홈 데이터
+function routeCtx() {
+  return (typeof builder !== "undefined" && builder.data && !$("build").hidden) ? builder.data : state.data;
+}
+
 function traderName(id) {
-  return state.data.names.traders[id] || id;
+  return routeCtx().names.traders[id] || id;
 }
 
 function itemName(id) {
-  return state.data.names.items[id] || id;
+  return routeCtx().names.items[id] || id;
 }
 
 function questName(id) {
-  return state.data.names.quests[id] || id;
+  return routeCtx().names.quests[id] || id;
 }
 
 // 구하는 법 하나 → 배지 글자·색·팝업 내용 (색: 초록 상인 / 노랑 플리마켓 / 파랑 교환 / 빨강 조건 필요 / 회색 제작·퀘스트·인레이드)
@@ -77,14 +82,14 @@ function describeRoute(r) {
     d.text = r.ready ? t("buy.flea") : t("buy.fleaLevel", { level: r.level });
   } else if (r.kind === "craft") {
     d.cls = "b-n";
-    d.text = t("buy.craft", { station: state.data.names.stations[r.station] || r.station, level: r.level });
+    d.text = t("buy.craft", { station: routeCtx().names.stations[r.station] || r.station, level: r.level });
   } else if (r.kind === "quest") {
     d.cls = "b-n";
     d.text = t("buy.questReward", { quest: questName(r.task) });
     if (r.trader) d.notes.push(t("buy.questTrader", { trader }));
   } else {
     d.cls = "b-n";
-    const raid = state.data.names.raid;
+    const raid = routeCtx().names.raid;
     d.text = t("buy.raid", { where: (r.who ? raid[r.who] || r.who : raid[r.map + " Name"] || r.map) });
     d.notes.push(t("buy.wikiSource"));
   }
@@ -97,7 +102,7 @@ function routeBadges(gun) {
   const box = el("div", "badges");
   const routes = gun.routes;
   if (!routes.length) {
-    box.append(el("span", "badge b-x", t(state.data.bartersMissing ? "buy.noSale" : "buy.cannot")));
+    box.append(el("span", "badge b-x", t(routeCtx().bartersMissing ? "buy.noSale" : "buy.cannot")));
   } else {
     const shown = routes.length > MAX_BADGES ? routes.slice(0, MAX_BADGES - 1) : routes;
     for (const r of shown) {
@@ -154,7 +159,7 @@ function showRoutePop(gun, anchor) {
   ].filter(([, list]) => list.length);
   routePop.replaceChildren(el("div", "rp-title", gun.name));
   if (!groups.length) {
-    routePop.append(el("p", "rp-note", t(state.data.bartersMissing ? "buy.barterUnknown" : "buy.cannotHint")));
+    routePop.append(el("p", "rp-note", t(routeCtx().bartersMissing ? "buy.barterUnknown" : "buy.cannotHint")));
   }
   for (const [key, list, kind] of groups) routePop.append(popSection(t(key), list, kind));
   routePop.hidden = false;
@@ -392,6 +397,7 @@ function saveLevels(changes) {
     try {
       await api("/api/settings", changes);
       await loadHome();
+      if (!$("build").hidden) await builderRefresh(); // 조립 화면이면 부품의 구하는 법도 다시
     } finally {
       if (!$("levelsPanel").hidden && state.data) renderLevelsPanel();
     }
@@ -406,7 +412,7 @@ function toggleLevels(open) {
   $("levelsBtn").setAttribute("aria-expanded", String(!panel.hidden));
 }
 
-// ---------- 총 열기 (조립 화면은 다음 단계) ----------
+// ---------- 총 열기 (조립 화면: builder.js) ----------
 
 function openGun(id) {
   location.hash = "gun/" + id;
@@ -415,12 +421,14 @@ function openGun(id) {
 function route() {
   hideRoutePop();
   const match = /^#gun\/([\w-]+)$/.exec(location.hash);
-  const gun = match && state.data && state.data.guns.find((g) => g.id === match[1]);
-  $("home").hidden = Boolean(gun);
-  $("build").hidden = !gun;
-  if (gun) {
-    $("buildTitle").textContent = gun.name;
-    api("/api/recent", { id: gun.id }).then((s) => { state.data.settings = s; renderRecent(); }).catch(() => {});
+  const gunId = match && match[1];
+  $("home").hidden = Boolean(gunId);
+  $("build").hidden = !gunId;
+  if (gunId) {
+    openBuilder(gunId);
+    api("/api/recent", { id: gunId }).then((s) => { if (state.data) { state.data.settings = s; renderRecent(); } }).catch(() => {});
+  } else {
+    closeBuilder();
   }
 }
 
@@ -473,7 +481,6 @@ $("levelsBtn").onclick = () => toggleLevels();
 document.addEventListener("click", (e) => { if (!e.target.closest(".levels")) toggleLevels(false); });
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") { toggleLevels(false); hideRoutePop(); } });
 $("brand").onclick = (e) => { e.preventDefault(); location.hash = ""; };
-$("backBtn").onclick = () => { location.hash = ""; };
 $("refreshBtn").onclick = refreshData;
 window.addEventListener("hashchange", route);
 // 목록이 움직이면 팝업이 카드에서 떨어지므로 닫음 (팝업 안 스크롤은 제외)

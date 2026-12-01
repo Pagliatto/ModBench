@@ -96,8 +96,56 @@ main { flex: 1; overflow: auto; padding: 12px 16px; }
 .chip.fav .star-icon { width: 14px; height: 14px; }
 .chip.fav.on { background: rgba(255, 210, 63, .14); border-color: var(--gold); color: var(--gold); }
 
-/* 조립 화면 (자리만) */
-#build h2 { font-size: 18px; margin: 12px 0 4px; }
+/* 조립 화면 (사용자: 미세하지 않게 → 굵은 테두리·층 대비·고른 줄 민트) */
+.b-top { display: flex; gap: 10px; align-items: center; margin-bottom: 10px; }
+.b-top h2 { flex: 1; min-width: 0; margin: 0; font-size: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.b-grid { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 12px; align-items: start; }
+.b-left { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.b-gun { border-width: 2px; border-color: var(--line-strong); }
+.b-photo { height: 170px; background: var(--bg); border-radius: 8px; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.b-photo img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.b-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
+.b-stat { background: var(--tile); border: 1px solid var(--line-strong); border-radius: 8px; padding: 8px; text-align: center;
+          display: flex; flex-direction: column; gap: 2px; }
+.b-stat-label { font-size: 12px; color: var(--muted); }
+.b-stat b { font-size: 20px; }
+.b-stat-diff { font-size: 12px; color: var(--muted); }
+.up { color: #6fe0a0 !important; } .down { color: #ff8f8f !important; }
+.b-sum { margin: 10px 0 0; padding: 6px 10px; border-left: 4px solid var(--mint); background: var(--mint-bg); border-radius: 0 6px 6px 0; }
+.b-h { margin: 0 0 8px; font-size: 14px; }
+.b-tree { padding: 10px 8px; }
+.b-row { display: flex; align-items: center; gap: 8px; min-height: 42px; padding: 4px 8px; border-radius: 6px; cursor: pointer;
+         border: 1px solid transparent; }
+.b-row + .b-row { border-top: 1px solid var(--line); }
+.b-row:hover { background: var(--tile-hover); }
+.b-row.sel { background: var(--mint-bg); border: 2px solid var(--mint); }
+.b-slot { width: 92px; flex: none; font-size: 12px; color: #c5ccd4; font-weight: 700; }
+.b-req { color: #ff8f8f; }
+.b-icon { width: 34px; height: 34px; flex: none; background: var(--bg); border: 1px solid var(--line); border-radius: 4px;
+          display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.b-icon.big { width: 42px; height: 42px; }
+.b-icon img { max-width: 100%; max-height: 100%; }
+.b-name { flex: 1; min-width: 0; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.b-name.muted { color: var(--muted); font-style: italic; }
+.b-badge { display: flex; gap: 3px; flex: none; max-width: 45%; }
+.b-badge .badge { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.b-pick { position: sticky; top: 0; max-height: calc(100vh - 150px); display: flex; flex-direction: column; border-width: 2px;
+          border-color: var(--line-strong); }
+.b-pick-head { display: flex; flex-direction: column; gap: 8px; padding-bottom: 8px; border-bottom: 2px solid var(--line-strong); }
+.b-pick-tools { display: flex; gap: 10px; align-items: center; color: var(--muted); font-size: 12px; }
+.b-pick-tools .check { display: flex; gap: 4px; align-items: center; }
+.b-list { overflow: auto; margin-top: 8px; display: flex; flex-direction: column; gap: 6px; }
+.b-opt { display: flex; gap: 8px; align-items: center; padding: 6px 8px; border: 1px solid var(--line-strong); border-radius: 8px;
+         background: var(--tile); cursor: pointer; }
+.b-opt:hover { border-color: var(--mint); }
+.b-opt.cur { border: 2px solid var(--mint); background: var(--mint-bg); }
+.b-opt.off { opacity: .45; cursor: not-allowed; }
+.b-opt-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.b-opt-name { font-size: 13px; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.b-opt-stat { font-size: 12px; color: var(--muted); }
+.b-opt-preview { font-size: 12px; display: flex; gap: 10px; flex-wrap: wrap; }
+.b-opt-conflict { font-size: 12px; color: #ff8f8f; }
+.b-opt .b-badge { flex-direction: column; align-items: flex-end; max-width: 40%; }
 
 /* 아래 데이터 줄 */
 .databar { display: flex; gap: 12px; align-items: center; padding: 6px 16px; background: var(--bar);
