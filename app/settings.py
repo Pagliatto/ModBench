@@ -8,6 +8,9 @@
 - gameDir     : 게임 설치 폴더 (로그를 읽어 끝낸 퀘스트를 앎). 비어 있으면 흔한 위치를 자동으로 찾음
 - builds      : 저장한 조립 [{"id", "name", "gun", "code", "saved"}] (최대 BUILDS_MAX개, 새것이 앞).
                 code 는 화면이 만든 공유 코드 (builder.js buildCode). 서버는 모양만 확인하고 풀지 않음
+- mode        : 게임 모드 "pve"·"pvp"·"season" (위쪽 줄 버튼으로 고름, 사용자 2026-12-01: 로그로 자동 고르지 않음)
+- modeLevels  : PvP·시즌 캐릭터의 {"playerLevel", "traders"} (모드마다 캐릭터가 따로). PvE 는 맨 위 playerLevel·traders 그대로
+                → load() 등이 돌려주는 값의 playerLevel·traders 는 '지금 모드'의 것 (_view)
 - lang        : 화면 언어 ("ko"·"en"). 비어 있으면 윈도우 언어를 따름 (i18n.current_lang)
 
 - 파일이 없으면 기본값으로 시작
@@ -35,6 +38,7 @@ PART_FAVORITES_MAX = 3000  # 부품은 2,300개 정도
 MAX_LEVEL_GUARD = 1000  # 데이터가 없을 때 받아들이는 최대값 (이상한 숫자 거르기용)
 
 LANG_CODE = re.compile("[a-z]{2}")
+MODES = ("pve", "pvp", "season")
 BUILDS_MAX = 200
 BUILD_NAME_MAX = 40
 BUILD_CODE = re.compile(r"MB\d-[A-Za-z0-9_-]{1,6000}")  # 공유 코드 모양 (builder.js buildCode)
@@ -71,18 +75,29 @@ def _whole(value, low: int, high: int):
     return value if low <= value <= high else None
 
 
-def _clean(raw) -> dict:
-    """어떤 값이 와도 올바른 모양의 설정으로 (모르는 칸은 버림)"""
+def _levels(raw) -> dict:
+    """캐릭터 레벨·상인 레벨 한 벌 (모드 하나)"""
     raw = raw if isinstance(raw, dict) else {}
     level = _whole(raw.get("playerLevel"), 1, MAX_LEVEL_GUARD)
     traders = raw.get("traders") if isinstance(raw.get("traders"), dict) else {}
-    seen = _id_list(raw.get("recent"))
     return {
         "playerLevel": level if level is not None else DEFAULT_PLAYER_LEVEL,
         "traders": {
             tid: lv for tid, lv in ((t, _whole(v, 1, 10)) for t, v in traders.items())
             if isinstance(tid, str) and 0 < len(tid) <= 64 and lv is not None
         },
+    }
+
+
+def _clean(raw) -> dict:
+    """어떤 값이 와도 올바른 모양의 설정으로 (모르는 칸은 버림). 저장 모양 (PvE 레벨이 맨 위)"""
+    raw = raw if isinstance(raw, dict) else {}
+    seen = _id_list(raw.get("recent"))
+    mode_levels = raw.get("modeLevels") if isinstance(raw.get("modeLevels"), dict) else {}
+    return {
+        **_levels(raw),
+        "mode": raw["mode"] if raw.get("mode") in MODES else "pve",
+        "modeLevels": {mode: _levels(mode_levels[mode]) for mode in MODES[1:] if isinstance(mode_levels.get(mode), dict)},
         "recent": seen[:RECENT_MAX],
         "favorites": _id_list(raw.get("favorites"))[:FAVORITES_MAX],
         "partFavorites": _id_list(raw.get("partFavorites"))[:PART_FAVORITES_MAX],
@@ -134,9 +149,17 @@ def _id_list(value) -> list:
     return out
 
 
+def _view(stored: dict) -> dict:
+    """밖으로 주는 모양: playerLevel·traders 를 지금 모드의 것으로 (modeLevels 는 빼고)"""
+    view = {k: v for k, v in stored.items() if k != "modeLevels"}
+    if stored["mode"] != "pve":
+        view.update(stored["modeLevels"].get(stored["mode"]) or _levels({}))
+    return view
+
+
 def load() -> dict:
     with _lock:
-        return _load_unlocked()
+        return _view(_load_unlocked())
 
 
 def _load_unlocked() -> dict:
@@ -184,10 +207,21 @@ def update(changes: dict) -> dict:
     with _lock:
         current = _load_unlocked()
         merged = dict(current)
+        if "mode" in changes:
+            merged["mode"] = changes["mode"]
+        # 레벨은 지금 모드 칸에 (PvE = 맨 위, PvP·시즌 = modeLevels)
+        levels = _view(current) if "mode" not in changes else _view({**current, "mode": merged["mode"]})
+        level_changes = {}
         if "playerLevel" in changes:
-            merged["playerLevel"] = changes["playerLevel"]
+            level_changes["playerLevel"] = changes["playerLevel"]
         if isinstance(changes.get("traders"), dict):
-            merged["traders"] = {**current["traders"], **changes["traders"]}
+            level_changes["traders"] = {**levels["traders"], **changes["traders"]}
+        if level_changes:
+            new_levels = {"playerLevel": levels["playerLevel"], "traders": levels["traders"], **level_changes}
+            if merged["mode"] == "pve":
+                merged.update(new_levels)
+            else:
+                merged["modeLevels"] = {**current["modeLevels"], merged["mode"]: new_levels}
         if "recent" in changes:
             merged["recent"] = changes["recent"]
         if "gameDir" in changes:
@@ -196,7 +230,7 @@ def update(changes: dict) -> dict:
             merged["lang"] = changes["lang"]
         cleaned = _clean(merged)
         _write(cleaned)
-        return cleaned
+        return _view(cleaned)
 
 
 def save_build(entry: dict) -> dict:
@@ -209,7 +243,7 @@ def save_build(entry: dict) -> dict:
         current["builds"] = [entry] + [b for b in current["builds"] if b["id"] != entry["id"]]
         cleaned = _clean(current)
         _write(cleaned)
-        return cleaned
+        return _view(cleaned)
 
 
 def delete_build(build_id: str) -> dict:
@@ -218,7 +252,7 @@ def delete_build(build_id: str) -> dict:
         current["builds"] = [b for b in current["builds"] if b["id"] != build_id]
         cleaned = _clean(current)
         _write(cleaned)
-        return cleaned
+        return _view(cleaned)
 
 
 def add_recent(gun_id: str) -> dict:
@@ -227,7 +261,7 @@ def add_recent(gun_id: str) -> dict:
         current["recent"] = [gun_id] + [g for g in current["recent"] if g != gun_id]
         cleaned = _clean(current)
         _write(cleaned)
-        return cleaned
+        return _view(cleaned)
 
 
 def set_favorite(gun_id: str, on: bool, key: str = "favorites") -> dict:
@@ -240,7 +274,7 @@ def set_favorite(gun_id: str, on: bool, key: str = "favorites") -> dict:
         current[key] = favorites
         cleaned = _clean(current)
         _write(cleaned)
-        return cleaned
+        return _view(cleaned)
 
 
 def _write(value: dict) -> None:

@@ -9,9 +9,10 @@
 import atexit
 import platform
 import secrets
+import threading
 import time
 
-from flask import Flask, abort, jsonify, render_template, request, url_for
+from flask import Flask, abort, g, jsonify, render_template, request, url_for
 from werkzeug.exceptions import HTTPException
 
 from app import alerts, catalog, i18n, paths, report_log, settings, tarkov_api
@@ -50,6 +51,61 @@ def require_local_page():
         abort(403)
     if request.headers.get("Origin") not in (None, request.host_url.rstrip("/")):
         abort(403)
+
+
+class _ModeLock:
+    """모드 바꾸기(쓰기)와 화면용 응답 만들기(읽기)가 겹치지 않게 (검수 12).
+    응답을 만드는 동안 모드가 바뀌면 PvE 총 정보에 PvP 상인 정보가 섞일 수 있음 → 모드 바꾸기는 진행 중인 응답이 끝나길 기다림.
+    응답끼리는 동시에 됨. 바꾸기를 기다리는 동안 새 응답은 바꾼 뒤로 미룸 (바꾸기가 계속 밀리지 않게)"""
+
+    def __init__(self):
+        self._cond = threading.Condition()
+        self._readers = 0
+        self._writing = False
+        self._waiting_writers = 0
+
+    def read_acquire(self):
+        with self._cond:
+            while self._writing or self._waiting_writers:
+                self._cond.wait()
+            self._readers += 1
+
+    def read_release(self):
+        with self._cond:
+            self._readers -= 1
+            if not self._readers:
+                self._cond.notify_all()
+
+    def write_acquire(self):
+        with self._cond:
+            self._waiting_writers += 1
+            while self._writing or self._readers:
+                self._cond.wait()
+            self._waiting_writers -= 1
+            self._writing = True
+
+    def write_release(self):
+        with self._cond:
+            self._writing = False
+            self._cond.notify_all()
+
+
+_mode_lock = _ModeLock()
+MODE_FREE_PATHS = ("/api/mode", "/static/")  # 모드 바꾸기 자신, 화면 파일은 잠그지 않음
+
+
+@app.before_request
+def hold_mode():
+    """응답을 만드는 동안 게임 모드를 고정 (짝: release_mode)"""
+    if not request.path.startswith(MODE_FREE_PATHS):
+        _mode_lock.read_acquire()
+        g.mode_held = True
+
+
+@app.teardown_request
+def release_mode(error=None):
+    if g.pop("mode_held", False):
+        _mode_lock.read_release()
 
 
 def _page_lang() -> str:
@@ -188,6 +244,11 @@ def api_settings():
         settings.update({"lang": lang})  # "" = 자동 (윈도우 언어)
         return jsonify({"ok": True})
     changes = {}
+    # 어느 모드의 레벨인지 (화면이 고친 그 순간의 모드). 지금 모드와 다르면 저장하지 않음:
+    # 모드를 바꾸기 직전에 고친 값이 다른 모드 칸에 들어가거나, 다른 모드 데이터 범위로 잘리지 않게 (검수 12)
+    level_mode = body.get("mode")
+    if level_mode is not None and level_mode != settings.load()["mode"]:
+        return jsonify({"error": i18n.t("modes.changedWhileSaving", _page_lang())}), 409
     max_level = catalog.max_player_level()
     trader_max = {t["id"]: t["maxLevel"] for t in catalog.traders()}
     level = body.get("playerLevel")
@@ -199,6 +260,27 @@ def api_settings():
             if tid in trader_max and isinstance(lv, int) and not isinstance(lv, bool) and 1 <= lv <= trader_max[tid]
         }
     return jsonify(_levels_view(settings.update(changes)))
+
+
+@app.post("/api/mode")
+def api_mode():
+    """게임 모드 바꾸기 {"mode": "pve"|"pvp"|"season"} (위쪽 줄 버튼, 사용자 2026-12-01: 눌러서 바꿈).
+    데이터를 묻지 않음 (PvP 데이터를 아직 안 받았어도 바꿀 수 있게) → 그 모드 데이터는 뒤에서 받기 시작"""
+    mode = _json_body().get("mode")
+    if not (isinstance(mode, str) and mode in settings.MODES):
+        abort(400)
+    _mode_lock.write_acquire()  # 만들고 있던 화면 응답이 끝난 뒤에 바꿈 (모드가 섞인 응답이 나가지 않게)
+    try:
+        before = settings.load()["mode"]
+        settings.update({"mode": mode})
+        if mode != before:
+            tarkov_api.bump_revision()  # 화면이 새 모드 데이터로 다시 받게
+            catalog.mode_changed()      # 끝낸 퀘스트도 그 모드 로그로
+    finally:
+        _mode_lock.write_release()
+    if mode != before:
+        tarkov_api.update_in_background(tarkov_api.MODE_SOURCE[mode])
+    return jsonify({"ok": True, "mode": mode})
 
 
 @app.route("/api/about")
@@ -214,6 +296,7 @@ def api_about():
         "windows": platform.version(),
         "dataChecked": data["checked_at"],
         "quests": catalog.quest_status()["state"],
+        "mode": settings.load()["mode"],
     })
 
 

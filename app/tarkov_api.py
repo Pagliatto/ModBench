@@ -20,6 +20,10 @@
 - pve_hideout(+_ko/en) : 은신처 시설 이름 (제작 표시용)
 - pve_maps_ko/en  : 보스·세력·맵 이름 (인레이드 표시용, 설명 글은 뺌)
 - _meta.json      : 파일별 ETag(버전 표시)와 마지막 확인 시각
+
+모드별 데이터 (사용자 2026-12-01, design.md 2-9): PvE 는 `/pve/…` (파일 앞머리 pve_, 메타 _meta.json),
+PvP·시즌은 `/regular/…` (앞머리 regular_, 메타 _meta_regular.json. dev 에 시즌 데이터는 없음 → PvP 것을 씀).
+지금 고른 모드는 settings.json mode. 함수마다 src 를 안 주면 지금 모드의 데이터
 """
 
 import json
@@ -35,9 +39,10 @@ import requests
 from app import i18n, paths
 
 BASE_URL = "https://json.tarkov.dev"
-GAME_MODE = "pve"  # 지금은 PvE 만 (PvP 는 나중 후보 → `/regular/…`)
+SOURCES = ("pve", "regular")  # dev 주소 앞머리 = 저장 파일 앞머리
+MODE_SOURCE = {"pve": "pve", "pvp": "regular", "season": "regular"}  # 게임 모드 → 데이터 (시즌은 PvP 데이터)
 CACHE_DIR = paths.CACHE_DIR
-META_FILE = CACHE_DIR / "_meta.json"
+META_FILE = CACHE_DIR / "_meta.json"  # PvE (옛 이름 그대로). PvP 는 _meta_regular.json
 CHECK_HOURS = 1  # 이 시간마다 바뀐 게 있는지 확인
 # 저장 모양 번호: 남기는 칸(KEEP_ITEM_FIELDS 등)을 바꾸면 1 올림 → 옛 저장본은 ETag 없이 한 번 새로 받음
 # (안 올리면 서버는 '그대로예요(304)'라고 해서 새 칸이 영영 안 들어옴)
@@ -84,8 +89,27 @@ class PartialDataError(ValueError):
 
 # ---------- 저장 파일 다루기 ----------
 
-def _cache_path(name: str) -> Path:
-    return CACHE_DIR / f"{GAME_MODE}_{name}.json"
+def current_source() -> str:
+    """지금 고른 게임 모드의 데이터 (설정을 못 읽으면 PvE)"""
+    from app import settings  # settings 는 이 파일을 부르지 않지만, 시작 순서와 상관없게 여기서 가져옴
+
+    try:
+        mode = settings.load()["mode"]
+    except settings.SettingsReadError:
+        mode = "pve"
+    return MODE_SOURCE.get(mode, "pve")
+
+
+def _src(src: str | None) -> str:
+    return src if src in SOURCES else current_source()
+
+
+def _meta_path(src: str) -> Path:
+    return META_FILE if src == "pve" else CACHE_DIR / f"_meta_{src}.json"
+
+
+def _cache_path(name: str, src: str) -> Path:
+    return CACHE_DIR / f"{src}_{name}.json"
 
 
 def _write_json(path: Path, value) -> None:
@@ -192,21 +216,21 @@ def _entry_count(name: str, data) -> int:
     return len(entries) if isinstance(entries, (dict, list)) else 0
 
 
-def _check_not_partial(name: str, compact) -> None:
+def _check_not_partial(name: str, compact, src: str) -> None:
     """저장본이 있으면 새 항목 수가 절반 미만일 때 거절 (첫 실행이면 검사 안 함)"""
     try:
-        saved = _read_saved(name)
+        saved = _read_saved(name, src)
     except DataError:
         return
     if _entry_count(name, compact) * 2 < _entry_count(name, saved):
         raise PartialDataError(i18n.t("data.notSaved", name=name))
 
 
-def _read_meta() -> dict:
+def _read_meta(src: str) -> dict:
     """{"files": {이름: {"etag": ...}}, "checked_at": 시각, "retry_wait": 초, "next_try": 시각}
     파일이 없거나 망가져도 오류 없이 빈 값으로"""
     try:
-        meta = json.loads(META_FILE.read_text(encoding="utf-8"))
+        meta = json.loads(_meta_path(src).read_text(encoding="utf-8"))
     except (ValueError, OSError):
         meta = {}
     if not isinstance(meta, dict):
@@ -251,10 +275,10 @@ def _time_text(when: float) -> str:
 
 # ---------- 확인하고 받아오기 ----------
 
-def _fetch_if_changed(name: str, etag: str | None):
+def _fetch_if_changed(name: str, etag: str | None, src: str):
     """바뀌었으면 (줄인 새 데이터, 새 ETag), 안 바뀌었으면 (None, 기존 ETag)"""
     headers = {"If-None-Match": etag} if etag else {}
-    with requests.get(f"{BASE_URL}/{GAME_MODE}/{name}", headers=headers, timeout=TIMEOUT_SECONDS) as response:
+    with requests.get(f"{BASE_URL}/{src}/{name}", headers=headers, timeout=TIMEOUT_SECONDS) as response:
         if response.status_code == 304:
             if not etag:
                 raise ValueError(i18n.t("data.notSaved", name=name))
@@ -275,117 +299,137 @@ def _error_summary(error: Exception) -> str:
     return f"{name} {status}" if isinstance(status, int) else name
 
 
-_update_lock = threading.Lock()
-_last_error: str | None = None   # 마지막 실패 이유 (성공하면 None)
-_retry_after = 0.0               # 실행 중 다시 시도할 시각 (monotonic: PC 시계를 바꿔도 영향 없음)
-_updating = False
-_finished_at = 0.0               # 마지막 받기 시도가 끝난 시각 (monotonic). 기다리던 요청이 결과를 같이 씀
-_revision = 0                   # 데이터가 바뀔 때마다 1씩 (화면이 다시 읽을지 판단)
-_loaded: dict = {}               # 파일 이름 → ((수정 시각, 크기), 내용). 같은 파일을 여러 번 읽지 않게
+class _State:
+    """데이터(pve / regular)마다 따로: 받는 중인지·마지막 실패·다시 시도 시각"""
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.last_error: str | None = None  # 마지막 실패 이유 (성공하면 None)
+        self.retry_after = 0.0               # 실행 중 다시 시도할 시각 (monotonic: PC 시계를 바꿔도 영향 없음)
+        self.updating = False
+        self.finished_at = 0.0               # 마지막 받기 시도가 끝난 시각 (monotonic). 기다리던 요청이 결과를 같이 씀
+
+
+_state = {src: _State() for src in SOURCES}
+_revision = 0                   # 데이터가 바뀌거나 모드를 바꿀 때마다 1씩 (화면이 다시 읽을지 판단)
+_loaded: dict = {}               # (데이터, 파일 이름) → ((수정 시각, 크기), 내용). 같은 파일을 여러 번 읽지 않게
 
 
 def revision() -> int:
     return _revision
 
 
-def is_updating() -> bool:
-    return _updating
+def bump_revision() -> None:
+    """모드를 바꿨을 때: 화면이 새 모드 데이터로 다시 읽게"""
+    global _revision
+    _revision += 1
 
 
-def update_failed() -> bool:
-    return _last_error is not None
+def is_updating(src: str | None = None) -> bool:
+    return _state[_src(src)].updating
 
 
-def _all_saved() -> bool:
+def update_failed(src: str | None = None) -> bool:
+    return _state[_src(src)].last_error is not None
+
+
+def _all_saved(src: str) -> bool:
     """꼭 있어야 하는 파일이 다 있는지 (교환처럼 없어도 화면을 열 수 있는 파일은 빼고)"""
-    return all(_usable(name) for name in DATA_FILES if name not in OPTIONAL_FILES)
+    return all(_usable(name, src) for name in DATA_FILES if name not in OPTIONAL_FILES)
 
 
-def _usable(name: str) -> bool:
+def _usable(name: str, src: str) -> bool:
     try:
-        _read_saved(name)
+        _read_saved(name, src)
         return True
     except DataError:
         return False
 
 
-def status(lang: str | None = None) -> dict:
+def status(lang: str | None = None, src: str | None = None) -> dict:
     """화면 아래 줄용 상태: 안내 문장(화면 언어)·받는 중인지·실패했는지·마지막 확인 시각"""
-    meta = _read_meta()
-    return {"message": data_message(lang), "updating": _updating, "failed": update_failed(),
+    src = _src(src)
+    meta = _read_meta(src)
+    return {"message": data_message(lang, src), "updating": _state[src].updating, "failed": update_failed(src),
             "checked_at": meta["checked_at"] or None, "revision": _revision}
 
 
-def data_message(lang: str | None = None) -> str:
-    meta = _read_meta()
-    if _updating:
+def data_message(lang: str | None = None, src: str | None = None) -> str:
+    src = _src(src)
+    st = _state[src]
+    meta = _read_meta(src)
+    if st.updating:
         return i18n.t("data.updating", lang)
-    if not _all_saved():
-        return i18n.t("data.noData", lang, error=_last_error or i18n.t("common.unknownError", lang))
-    if _last_error:
-        return i18n.t("data.checkFailed", lang, error=_last_error, time=_time_text(meta["checked_at"]))
+    if not _all_saved(src):
+        return i18n.t("data.noData", lang, error=st.last_error or i18n.t("common.unknownError", lang))
+    if st.last_error:
+        return i18n.t("data.checkFailed", lang, error=st.last_error, time=_time_text(meta["checked_at"]))
     if time.time() < meta["next_try"]:
         minutes = int((meta["next_try"] - time.time()) // 60) + 1
         return i18n.t("data.retryLater", lang, minutes=minutes, time=_time_text(meta["checked_at"]))
     return i18n.t("data.usingSaved", lang, time=_time_text(meta["checked_at"]))
 
 
-def update_all(force: bool = False) -> str:
+def update_all(force: bool = False, src: str | None = None) -> str:
     """필요하면 받는다 (끝날 때까지 기다림). force=True 는 '다시 받기' 버튼: 시간 간격·실패 대기를 무시
 
     - 다른 곳에서 이미 받는 중이면 끝나길 기다렸다가 그 결과를 같이 씀 (다시 받지 않음)
     - 저장본이 하나도 없고 받기도 실패하면 DataError
     """
+    src = _src(src)
+    st = _state[src]
     asked_at = time.monotonic()
-    with _update_lock:
-        if _finished_at > asked_at:
+    with st.lock:
+        if st.finished_at > asked_at:
             # 기다리는 동안 다른 요청이 막 확인을 끝냄 → 같은 결과를 씀 ('다시 받기'를 여러 번 눌러도 한 번만)
-            return _result_message()
-        meta = _read_meta()
+            return _result_message(src)
+        meta = _read_meta(src)
         if not force:
             # 이번 실행에서 실패한 뒤 기다리는 중이면 건너뜀 (저장본이 없어도: 화면이 여러 번 불러도 서버를 두드리지 않게).
             # 첫 시도는 파일의 next_try 를 따르지 않음 (인터넷을 고치고 다시 켰을 때 최대 60분 기다리지 않게)
-            if _retry_after and time.monotonic() < _retry_after:
-                return _result_message()
+            if st.retry_after and time.monotonic() < st.retry_after:
+                return _result_message(src)
             # 한 시간 안에 확인했어도 빠진 파일(교환 등 없어도 되는 파일 포함)이 있으면 받으러 감
-            if (not meta["stale"] and all(_usable(name) for name in DATA_FILES)
+            if (not meta["stale"] and all(_usable(name, src) for name in DATA_FILES)
                     and 0 <= time.time() - meta["checked_at"] < CHECK_HOURS * 3600):
-                return data_message()
-        return _update(meta)
+                return data_message(src=src)
+        return _update(meta, src)
 
 
-def _result_message() -> str:
+def _result_message(src: str) -> str:
     """받기를 새로 하지 않을 때의 안내. 저장본이 없으면 load() 가 알 수 있게 DataError"""
-    if not _all_saved():
-        raise DataError(i18n.t("data.noData", error=_last_error or i18n.t("common.unknownError")))
-    return data_message()
+    if not _all_saved(src):
+        raise DataError(i18n.t("data.noData", error=_state[src].last_error or i18n.t("common.unknownError")))
+    return data_message(src=src)
 
 
-def update_in_background() -> None:
-    """프로그램을 켤 때: 화면을 막지 않고 뒤에서 확인"""
-    threading.Thread(target=_quiet_update, name="tarkov-data", daemon=True).start()
+def update_in_background(src: str | None = None) -> None:
+    """프로그램을 켤 때·모드를 바꿨을 때: 화면을 막지 않고 뒤에서 확인"""
+    src = _src(src)
+    threading.Thread(target=_quiet_update, args=(src,), name=f"tarkov-data-{src}", daemon=True).start()
 
 
-def _quiet_update() -> None:
+def _quiet_update(src: str) -> None:
     try:
-        update_all()
+        update_all(src=src)
     except Exception:
         pass  # 실패 이유·재시도 시각은 _update 가 남김 → 화면이 status() 로 안내
 
 
-def _update(meta: dict) -> str:
-    global _last_error, _retry_after, _updating, _revision, _finished_at
-    _updating = True
+def _update(meta: dict, src: str) -> str:
+    global _revision
+    st = _state[src]
+    st.updating = True
     try:
         results, optional_failed = {}, []
         for name in DATA_FILES:
             # 저장본이 망가졌으면 옛 ETag 를 보내지 않음 (304 를 받고 망가진 파일을 계속 쓰지 않게)
-            etag = meta["files"].get(name, {}).get("etag") if _usable(name) else None
+            etag = meta["files"].get(name, {}).get("etag") if _usable(name, src) else None
             try:
-                results[name] = _fetch_if_changed(name, etag)
+                results[name] = _fetch_if_changed(name, etag, src)
                 if results[name][0] is not None:
                     # 일부만 온 데이터는 아무 파일도 쓰기 전에 실패 처리 → 옛 저장본·ETag·확인 시각 그대로
-                    _check_not_partial(name, results[name][0])
+                    _check_not_partial(name, results[name][0], src)
             except Exception:
                 if name not in OPTIONAL_FILES:
                     raise
@@ -395,63 +439,65 @@ def _update(meta: dict) -> str:
         changed = []
         for name, (data, etag) in results.items():
             if data is not None:
-                _write_json(_cache_path(name), data)
-                _loaded.pop(name, None)
+                _write_json(_cache_path(name, src), data)
+                _loaded.pop((src, name), None)
                 changed.append(name)
             meta["files"][name] = {"etag": etag}
         # 마지막 확인 시각은 본문과 메타를 모두 저장했을 때만 갱신
-        _write_json(META_FILE, _meta_to_save({**meta, "checked_at": time.time(), "retry_wait": 0, "next_try": 0,
-                                               "stale": False}))
-        _last_error = None
+        _write_json(_meta_path(src), _meta_to_save({**meta, "checked_at": time.time(), "retry_wait": 0, "next_try": 0,
+                                                     "stale": False}))
+        st.last_error = None
         # 없어도 되는 파일이 실패했으면 조금 뒤에 다시 (화면이 부를 때마다 서버를 두드리지 않게)
-        _retry_after = time.monotonic() + RETRY_START_SECONDS if optional_failed else 0.0
+        st.retry_after = time.monotonic() + RETRY_START_SECONDS if optional_failed else 0.0
         if changed:
             _revision += 1
         return i18n.t("data.updated", names=", ".join(changed)) if changed else i18n.t("data.upToDate")
     except Exception as error:  # 인터넷 끊김, 서버 장애, 이상한 데이터 등
-        _updating = False  # 아래 안내 문장이 '받는 중'으로 나오지 않게 먼저 내림
-        _last_error = _error_summary(error)
+        st.updating = False  # 아래 안내 문장이 '받는 중'으로 나오지 않게 먼저 내림
+        st.last_error = _error_summary(error)
         meta["retry_wait"] = min(max(meta["retry_wait"] * 2, RETRY_START_SECONDS), RETRY_MAX_SECONDS)
         meta["next_try"] = time.time() + meta["retry_wait"]
-        _retry_after = time.monotonic() + meta["retry_wait"]
+        st.retry_after = time.monotonic() + meta["retry_wait"]
         try:
-            _write_json(META_FILE, _meta_to_save(meta))
+            _write_json(_meta_path(src), _meta_to_save(meta))
         except Exception:
             pass  # 쓰기 금지·잠금이어도 기존 저장본은 계속 씀
-        if _all_saved():
-            return data_message()
-        raise DataError(i18n.t("data.noData", error=_last_error)) from error
+        if _all_saved(src):
+            return data_message(src=src)
+        raise DataError(i18n.t("data.noData", error=st.last_error)) from error
     finally:
-        _updating = False
-        _finished_at = time.monotonic()
+        st.updating = False
+        st.finished_at = time.monotonic()
 
 
 # ---------- 읽기 ----------
 
-def load(name: str):
+def load(name: str, src: str | None = None):
     """저장본 읽기. 없으면 받아 본 뒤 다시 읽음 (그래도 없으면 DataError)"""
+    src = _src(src)
     try:
-        return _read_saved(name)
+        return _read_saved(name, src)
     except DataError:
-        update_all()
-        return _read_saved(name)
+        update_all(src=src)
+        return _read_saved(name, src)
 
 
-def _read_saved(name: str):
-    path = _cache_path(name)
+def _read_saved(name: str, src: str):
+    path = _cache_path(name, src)
+    key = (src, name)
     for attempt in range(3):
         try:
             stat = path.stat()
             stamp = (stat.st_mtime_ns, stat.st_size)
-            hit = _loaded.get(name)
+            hit = _loaded.get(key)
             if hit and hit[0] == stamp:
                 return hit[1]
             data = json.loads(path.read_text(encoding="utf-8"))
             _validate(name, data)
-            _loaded[name] = (stamp, data)
+            _loaded[key] = (stamp, data)
             return data
         except PermissionError as error:
-            hit = _loaded.get(name)
+            hit = _loaded.get(key)
             if hit:
                 return hit[1]  # 백신의 잠깐 잠금 동안은 이미 읽어 둔 내용
             if attempt == 2:

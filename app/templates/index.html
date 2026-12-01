@@ -15,6 +15,12 @@
       <span class="word"><span class="mod">Mod</span><span class="bench">Bench</span></span>
     </a>
     <input id="search" class="search bar-ctl" type="search" placeholder="{{ t('home.searchPlaceholder') }}" autocomplete="off">
+    <!-- 게임 모드 (사용자 2026-12-01: 눌러서 바꿈, 로그로 자동 고르지 않음). 모드마다 레벨·끝낸 퀘스트·플리 가격 (mode.js) -->
+    <div class="mode-switch" id="modeSwitch" role="radiogroup" aria-label="{{ t('modes.title') }}" title="{{ t('modes.title') }}">
+      <button type="button" class="mode-btn" role="radio" data-mode="pve">{{ t('modes.pve') }}</button>
+      <button type="button" class="mode-btn" role="radio" data-mode="pvp">{{ t('modes.pvp') }}</button>
+      <button type="button" class="mode-btn" role="radio" data-mode="season" title="{{ t('modes.seasonNote') }}">{{ t('modes.season') }}</button>
+    </div>
     <!-- 내 진행 요약 (캐릭터 레벨·끝낸 퀘스트): 누르면 설정 창 '내 진행' 탭 -->
     <button id="progressChip" type="button" class="progress-chip bar-ctl" title="{{ t('settings.chipHint') }}" hidden></button>
     <!-- 알림함: 문제가 생기면 숫자 배지 + 신고 버튼 (alerts.js, 서버 app/alerts.py·report_log.py) -->
@@ -133,6 +139,7 @@
   <script src="{{ static_url('i18n.js') }}"></script>
   <script src="{{ static_url('home.js') }}"></script>
   <script src="{{ static_url('builder.js') }}"></script>
+  <script src="{{ static_url('mode.js') }}"></script>
   <script src="{{ static_url('builds.js') }}"></script>
   <script src="{{ static_url('alerts.js') }}"></script>
   <script src="{{ static_url('settings.js') }}"></script>

@@ -243,6 +243,7 @@ function gunImage(gun, cls) {
 // ---------- 그리기 ----------
 
 function renderAll() {
+  renderModeSwitch();
   renderProgressChip();
   renderBuilds();
   renderRecent();
