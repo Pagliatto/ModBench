@@ -7,8 +7,8 @@ body:
     attributes:
       value: |
         Thanks for reporting! Filling in the fields below helps a lot. / 신고해 주셔서 고마워요!
-        ⚠ **Don't upload game log files (the Logs folder).** They contain your login information.
-        ⚠ **게임 로그 파일(Logs 폴더)은 올리지 마세요.** 로그인 정보가 들어 있어요.
+        ⚠ **Don't upload game log files (the Logs folder) or `error_detail.log`.** They may contain personal information.
+        ⚠ **게임 로그 파일(Logs 폴더)과 `error_detail.log` 는 올리지 마세요.** 개인 정보가 들어 있을 수 있어요.
   - type: dropdown
     id: screen
     attributes:
@@ -16,10 +16,24 @@ body:
       options:
         - Home — gun list (홈 — 총 목록)
         - Builder — parts, stats (조립 화면 — 부품·수치)
+        - Recommended build (조건 맞춤 추천)
+        - Saved builds / share code (조립 저장·공유 코드)
         - Where to get it — trader, flea, barter (구하는 법 — 상인·플리·교환)
         - Finished quests from the game log (끝낸 퀘스트 — 게임 로그)
         - Settings (설정 창)
         - Starting / installing the program (실행·설치)
+        - Not sure (잘 모르겠어요)
+    validations:
+      required: true
+  - type: dropdown
+    id: game_mode
+    attributes:
+      label: Game mode (게임 모드)
+      description: The mode selected at the top of the app. (프로그램 위쪽 줄에서 고른 모드)
+      options:
+        - PvE
+        - PvP
+        - Seasonal (시즌)
         - Not sure (잘 모르겠어요)
     validations:
       required: true

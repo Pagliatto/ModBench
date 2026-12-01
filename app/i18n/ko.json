@@ -170,7 +170,7 @@
     "ack": "확인했어요",
     "errorType": "종류: {type}",
     "noCodes": "없음 / none",
-    "noLogFiles": "⚠ 게임 로그 파일은 올리지 마세요 (로그인 정보가 있어요). report.txt 는 올려도 돼요.",
+    "noLogFiles": "⚠ 게임 로그 파일과 error_detail.log 는 올리지 마세요 (개인 정보가 있을 수 있어요). report.txt 는 올려도 돼요.",
     "reportTemplate": "[ModBench 버그 신고 / Bug report]\n버전 / Version: v{version}\nWindows: {windows}\n화면 언어 / Language: {lang}\n게임 모드 / Game mode: {mode}\n데이터 확인 / Data checked: {data}\n퀘스트 로그 / Quest log: {quests}\n알림 코드 / Alert codes: {codes}\n무엇을 하다가 / What were you doing:\n어떻게 됐나요 / What happened:\n원래는 / Expected:\n다시 해도 생기나요 / Happens again:\n※ 게임 로그 파일은 올리지 마세요 / Do not upload game log files\n\n--- report.txt (최근 기록 / recent) ---\n{recent}",
     "codes": {
       "DATA-01": {
