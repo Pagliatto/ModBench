@@ -31,7 +31,9 @@
     "pickTitle": "Choose {slot} ({n})",
     "remove": "Remove",
     "detail": "Ergo {ergo} · Recoil {recoil} · {weight}",
-    "conflict": "Can't use with: {name}"
+    "conflict": "Can't use with: {name}",
+    "pvErgo": "Ergo",
+    "pvRecoilV": "V. recoil"
   },
   "buy": {
     "flea": "Flea Market",

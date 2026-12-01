@@ -456,7 +456,7 @@ function fillPickList(list, row, current, now) {
   options.sort(sorters[builder.pickSort]);
   const rows = [];
   if (!row.slot.required) {
-    const remove = el("div", "b-opt" + (current ? "" : " cur"));
+    const remove = el("div", "b-opt remove" + (current ? "" : " cur"));
     remove.append(el("span", "b-opt-name", t("parts.remove")));
     remove.onclick = () => choose(row.path, null);
     rows.push(remove);
@@ -485,17 +485,26 @@ function optionRow(row, o, now, current) {
   }));
   info.append(statLine);
   const preview = el("span", "b-opt-preview");
-  preview.append(previewPart("stats.ergo", now.ergo, after.ergo, true), previewPart("stats.recoilV", now.recoilV, after.recoilV, false));
-  info.append(preview);
-  if (conflict) info.append(el("span", "b-opt-conflict", t("parts.conflict", { name: conflict.name })));
-  div.append(partStar(part), partIcon(part, "b-icon big"), info, firstBadge(part));
+  // 미리 보기 줄은 짧은 이름 (부품 줄 폭이 좁아서, 영어 Ergonomics → Ergo)
+  preview.append(previewPart("parts.pvErgo", now.ergo, after.ergo, true), previewPart("parts.pvRecoilV", now.recoilV, after.recoilV, false));
+  // 줄 높이 고정 (사용자 2026-12-01): 같이 못 쓰는 부품은 미리 보기 대신 그 이유, 구하는 법 배지는 맨 아래 줄
+  // 같이 못 쓰는 이유가 잘려도 마우스를 올리면 전체 (줄 설명에도 붙임: 어떤 부품을 빼야 하는지 알 수 있게)
+  const conflictText = conflict && t("parts.conflict", { name: conflict.name });
+  if (conflict) {
+    const line = el("span", "b-opt-conflict", conflictText);
+    line.title = conflictText;
+    info.append(line);
+    div.title = part.name + "\n" + conflictText;
+  } else {
+    info.append(preview);
+  }
+  info.append(firstBadge(part));
+  div.append(partStar(part), partIcon(part, "b-icon big"), info);
   // 끼운 부품을 한 번 더 누르면 빼기 (사용자 2026-12-01). 필수 자리도 뺄 수 있음 → 빈 필수 자리 경고가 뜸
   const equipped = part.id === current;
   div.onclick = () => { if (!conflict) choose(row.path, equipped ? null : part.id); };
-  if (equipped) {
-    div.title = part.name + "\n" + t("build.clickToRemove");
-    info.append(el("span", "b-opt-hint", t("build.clickToRemove")));
-  }
+  // 안내 줄은 보이지 않게 (사용자 2026-12-01: 줄 높이가 달라짐) → 마우스를 올렸을 때 설명에만
+  if (equipped) div.title = part.name + "\n" + t("build.clickToRemove");
   // 마우스를 올리면 위 게이지에 바뀔 만큼 미리 보기
   div.onmouseenter = () => renderStats(after);
   div.onmouseleave = () => renderStats();
