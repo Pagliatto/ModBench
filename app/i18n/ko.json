@@ -1,7 +1,6 @@
 {
   "app": {
-    "title": "ModBench",
-    "skeleton": "프로그램 뼈대가 준비됐어요. 총 모딩 화면은 다음 단계에서 들어와요."
+    "title": "ModBench"
   },
   "common": {
     "loading": "불러오는 중…",
@@ -24,7 +23,7 @@
   },
   "tree": {
     "empty": "비어 있음 ({n}개 가능)",
-    "legend": "* 꼭 있어야 하는 자리. 초록 = 상인에게 지금 살 수 있음, 노랑 = 플리마켓, 빨강 = 아직 못 삼(조건)"
+    "legend": "* 꼭 있어야 하는 자리. 초록 = 상인에게 지금 구매 가능, 노랑 = 플리마켓, 빨강 = 아직 구매 불가(조건)"
   },
   "parts": {
     "pickHint": "왼쪽에서 부품 자리를 누르세요",
@@ -34,9 +33,12 @@
     "conflict": "{name}와 같이 못 씀"
   },
   "buy": {
-    "flea": "플리",
-    "fleaLevel": "플리 {level}레벨",
-    "cannot": "못 삼"
+    "flea": "플리마켓",
+    "fleaLevel": "플리마켓 {level}레벨부터",
+    "cannot": "구매처 없음",
+    "trader": "{trader} {level}레벨",
+    "needTrader": "{trader} {level}레벨부터",
+    "needQuest": "퀘스트 「{quest}」 완료 후"
   },
   "slot": {
     "pistol_grip": "손잡이",
@@ -72,5 +74,44 @@
     "upToDate": "tarkov.dev 확인 완료: 바뀐 정보가 없어요.",
     "notSaved": "{name} 정보가 아직 저장되어 있지 않아요.",
     "updating": "데이터 받는 중…"
+  },
+  "home": {
+    "toHome": "홈으로",
+    "searchPlaceholder": "총 이름 검색 (M4, AK…)",
+    "recent": "최근 본 총",
+    "recentEmpty": "아직 본 총이 없어요. 아래에서 총을 골라 보세요.",
+    "all": "전체",
+    "sort": "정렬",
+    "sortBuy": "구매 가능순",
+    "sortName": "이름순",
+    "onlyBuyable": "구매 가능만",
+    "count": "{n}개",
+    "empty": "조건에 맞는 총이 없어요.",
+    "stats": "에르고 {ergo} · 반동 {recoilV} / {recoilH}",
+    "favorites": "즐겨찾기",
+    "favAdd": "즐겨찾기에 넣기",
+    "favRemove": "즐겨찾기에서 빼기",
+    "favEmpty": "아직 즐겨찾기한 총이 없어요. 카드 오른쪽 위 별을 눌러 넣어 보세요.",
+    "sortErgoDesc": "에르고 높은순",
+    "sortErgoAsc": "에르고 낮은순",
+    "sortRecoilAsc": "반동 낮은순",
+    "sortRecoilDesc": "반동 높은순"
+  },
+  "levels": {
+    "button": "캐릭터 {level} · 상인 레벨",
+    "title": "내 레벨",
+    "option": "{level} (캐릭터 {player}+)",
+    "note": "바꾸면 바로 저장되고, 살 수 있나 표시가 다시 계산돼요."
+  },
+  "build": {
+    "back": "← 홈",
+    "soon": "조립 화면은 다음 단계에서 만들어요."
+  },
+  "footer": {
+    "refresh": "다시 받기",
+    "notice": "비공식 팬 도구 · Battlestate Games 와 관련 없음"
+  },
+  "settings": {
+    "readFailed": "설정 파일을 읽지 못했어요. 다른 프로그램(백신 등)이 잠깐 잡고 있을 수 있어요. 잠시 후 다시 시도해 주세요. 기존 설정은 그대로 있어요."
   }
 }

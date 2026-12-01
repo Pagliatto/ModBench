@@ -3,16 +3,60 @@
 <head>
   <meta charset="utf-8">
   <title>{{ t('app.title') }}</title>
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='icons/favicon.svg') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
-  <script>window.I18N = {{ i18n|tojson }};</script>
+  <script>window.I18N = {{ i18n|tojson }}; window.LANG = {{ lang|tojson }};</script>
 </head>
 <body>
   <header class="topbar">
-    <h1>{{ t('app.title') }}</h1>
+    <a class="brand" href="#" id="brand" title="{{ t('home.toHome') }}">
+      <img src="{{ url_for('static', filename='icons/ModBench.svg') }}" alt="">
+      <span class="word"><span class="mod">Mod</span><span class="bench">Bench</span></span>
+    </a>
+    <input id="search" class="search" type="search" placeholder="{{ t('home.searchPlaceholder') }}" autocomplete="off">
+    <div class="levels">
+      <button id="levelsBtn" type="button" class="btn" aria-expanded="false"></button>
+      <div id="levelsPanel" class="panel" hidden></div>
+    </div>
   </header>
-  <main>
-    <section class="card empty-note">{{ t('app.skeleton') }}</section>
+
+  <main id="home">
+    <section class="recent" id="recent"></section>
+    <section class="card">
+      <div class="types" id="types"></div>
+      <div class="tools">
+        <label>{{ t('home.sort') }}
+          <select id="sort">
+            <option value="buy">{{ t('home.sortBuy') }}</option>
+            <option value="name">{{ t('home.sortName') }}</option>
+            <option value="ergoDesc">{{ t('home.sortErgoDesc') }}</option>
+            <option value="ergoAsc">{{ t('home.sortErgoAsc') }}</option>
+            <option value="recoilDesc">{{ t('home.sortRecoilDesc') }}</option>
+            <option value="recoilAsc">{{ t('home.sortRecoilAsc') }}</option>
+          </select>
+        </label>
+        <label class="check"><input type="checkbox" id="onlyBuyable"> {{ t('home.onlyBuyable') }}</label>
+        <span class="count" id="count"></span>
+      </div>
+      <div class="grid" id="grid"><p class="note">{{ t('common.loading') }}</p></div>
+    </section>
   </main>
+
+  <main id="build" hidden>
+    <section class="card">
+      <button type="button" class="btn" id="backBtn">{{ t('build.back') }}</button>
+      <h2 id="buildTitle"></h2>
+      <p class="note">{{ t('build.soon') }}</p>
+    </section>
+  </main>
+
+  <footer class="databar">
+    <span id="dataMsg"></span>
+    <button type="button" class="btn" id="refreshBtn">{{ t('footer.refresh') }}</button>
+    <span class="notice">{{ t('footer.notice') }}</span>
+  </footer>
+
   <script src="{{ url_for('static', filename='i18n.js') }}"></script>
+  <script src="{{ url_for('static', filename='home.js') }}"></script>
 </body>
 </html>

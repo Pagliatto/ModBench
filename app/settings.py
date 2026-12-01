@@ -1,0 +1,163 @@
+"""사용자 설정 저장 (user_data/settings.json, 사람마다 다름 → 깃·배포에 넣지 않음).
+
+- playerLevel : 캐릭터 레벨 (1 ~ dev 최고 레벨)
+- traders     : 상인별 레벨 {"상인id": 레벨}  (없으면 1)
+- recent      : 최근 본 총 id (새것이 앞, 최대 RECENT_MAX개)
+- favorites   : 즐겨찾기한 총 id (누른 순서, 최대 FAVORITES_MAX개)
+
+- 파일이 없으면 기본값으로 시작
+- 내용이 망가졌으면(JSON·글자 깨짐) 원본 그대로 옆에 settings.broken-<시각>.json 으로 보관한 뒤 기본값 (데이터를 버리지 않는 쪽)
+- 파일이 있는데 **읽지 못하면**(백신·권한 잠금) 기본값으로 덮어쓰지 않도록 SettingsReadError → 화면에 안내, 저장도 안 함
+- 레벨이 실제 게임 범위를 넘는지는 데이터를 아는 catalog.user_levels() 가 다시 맞춤
+"""
+
+import json
+import tempfile
+import threading
+import time
+from pathlib import Path
+
+from app import paths
+
+SETTINGS_FILE = paths.USER_DIR / "settings.json"
+DEFAULT_PLAYER_LEVEL = 15  # 플리마켓이 열리는 레벨 (시제품과 같음). 처음 한 번만 쓰임
+RECENT_MAX = 6
+FAVORITES_MAX = 500  # 이상한 파일로 끝없이 커지지 않게 (총은 200개 정도)
+MAX_LEVEL_GUARD = 1000  # 데이터가 없을 때 받아들이는 최대값 (이상한 숫자 거르기용)
+
+_lock = threading.Lock()
+
+
+class SettingsReadError(Exception):
+    """설정 파일이 있는데 읽지 못함 (잠김 등). 기본값으로 덮어쓰면 기록을 잃으므로 멈춤"""
+
+
+def _whole(value, low: int, high: int):
+    """정상 범위의 정수면 그 값, 아니면 None (참/거짓·소수·문자열·아주 큰 값 모두 거름)"""
+    if isinstance(value, bool) or not isinstance(value, int):
+        return None
+    return value if low <= value <= high else None
+
+
+def _clean(raw) -> dict:
+    """어떤 값이 와도 올바른 모양의 설정으로 (모르는 칸은 버림)"""
+    raw = raw if isinstance(raw, dict) else {}
+    level = _whole(raw.get("playerLevel"), 1, MAX_LEVEL_GUARD)
+    traders = raw.get("traders") if isinstance(raw.get("traders"), dict) else {}
+    seen = _id_list(raw.get("recent"))
+    return {
+        "playerLevel": level if level is not None else DEFAULT_PLAYER_LEVEL,
+        "traders": {
+            tid: lv for tid, lv in ((t, _whole(v, 1, 10)) for t, v in traders.items())
+            if isinstance(tid, str) and 0 < len(tid) <= 64 and lv is not None
+        },
+        "recent": seen[:RECENT_MAX],
+        "favorites": _id_list(raw.get("favorites"))[:FAVORITES_MAX],
+    }
+
+
+def _id_list(value) -> list:
+    """총 id 목록 정리: 글자만, 겹치면 하나만, 순서 유지"""
+    out = []
+    for gun_id in value if isinstance(value, list) else []:
+        if isinstance(gun_id, str) and 0 < len(gun_id) <= 64 and gun_id not in out:
+            out.append(gun_id)
+    return out
+
+
+def load() -> dict:
+    with _lock:
+        return _load_unlocked()
+
+
+def _load_unlocked() -> dict:
+    raw = None
+    for attempt in range(3):
+        try:
+            raw = SETTINGS_FILE.read_bytes()
+            break
+        except FileNotFoundError:
+            return _clean({})
+        except OSError as error:
+            if attempt == 2:
+                raise SettingsReadError(str(SETTINGS_FILE.name)) from error
+            time.sleep(0.2)  # 백신 등의 잠깐 잠금이면 조금 뒤 다시
+    try:
+        # utf-8-sig: 메모장 등이 앞에 붙이는 BOM 도 받아 줌. 글자가 깨졌으면 UnicodeDecodeError(ValueError)
+        return _clean(json.loads(raw.decode("utf-8-sig")))
+    except ValueError:
+        _keep_broken(raw)
+        return _clean({})
+
+
+def _keep_broken(raw: bytes) -> None:
+    """망가진 설정 파일을 원본 바이트 그대로 옆에 보관. 보관을 못 하면 덮어쓰지 않게 멈춤"""
+    target = SETTINGS_FILE.with_name(f"settings.broken-{time.strftime('%Y%m%d-%H%M%S')}.json")
+    try:
+        if not target.exists():
+            target.write_bytes(raw)
+    except OSError as error:
+        raise SettingsReadError(str(SETTINGS_FILE.name)) from error
+
+
+def update(changes: dict) -> dict:
+    """바뀐 칸만 받아 합친 뒤 저장. 돌려주는 값은 저장된 설정 전체"""
+    with _lock:
+        current = _load_unlocked()
+        merged = dict(current)
+        if "playerLevel" in changes:
+            merged["playerLevel"] = changes["playerLevel"]
+        if isinstance(changes.get("traders"), dict):
+            merged["traders"] = {**current["traders"], **changes["traders"]}
+        if "recent" in changes:
+            merged["recent"] = changes["recent"]
+        cleaned = _clean(merged)
+        _write(cleaned)
+        return cleaned
+
+
+def add_recent(gun_id: str) -> dict:
+    with _lock:
+        current = _load_unlocked()
+        current["recent"] = [gun_id] + [g for g in current["recent"] if g != gun_id]
+        cleaned = _clean(current)
+        _write(cleaned)
+        return cleaned
+
+
+def set_favorite(gun_id: str, on: bool) -> dict:
+    """즐겨찾기 켜기/끄기 (켜면 맨 뒤에 붙음)"""
+    with _lock:
+        current = _load_unlocked()
+        favorites = [g for g in current["favorites"] if g != gun_id]
+        if on:
+            favorites.append(gun_id)
+        current["favorites"] = favorites
+        cleaned = _clean(current)
+        _write(cleaned)
+        return cleaned
+
+
+def _write(value: dict) -> None:
+    """임시 파일에 쓰고 바꿔치기 (쓰는 도중 꺼져도 옛 파일이 안 깨짐)"""
+    SETTINGS_FILE.parent.mkdir(parents=True, exist_ok=True)
+    temp = None
+    try:
+        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=SETTINGS_FILE.parent,
+                                         prefix="settings.", suffix=".tmp", delete=False) as stream:
+            temp = Path(stream.name)
+            json.dump(value, stream, ensure_ascii=False, indent=2)
+        for attempt in range(5):
+            try:
+                temp.replace(SETTINGS_FILE)
+                return
+            except PermissionError:
+                if attempt == 4:
+                    raise
+                time.sleep(0.2)  # 백신 등의 잠깐 잠금
+    finally:
+        if temp is not None:
+            try:
+                temp.unlink(missing_ok=True)
+            except OSError:
+                pass

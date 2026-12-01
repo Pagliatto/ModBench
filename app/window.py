@@ -17,6 +17,7 @@ import threading
 import time
 import traceback
 import urllib.request
+from pathlib import Path
 
 import webview
 
@@ -24,6 +25,7 @@ from app import paths, server
 
 USER_DIR = paths.USER_DIR
 WINDOW_FILE = USER_DIR / "window.json"
+ICON_FILE = Path(__file__).resolve().parent / "static" / "icons" / "ModBench.ico"
 
 DEFAULT_SIZE = (960, 1080)  # FHD(1920×1080) 모니터의 반쪽, 세로로 긴 창
 MIN_SIZE = (840, 760)  # 너무 작으면 화면이 깨짐 (화면이 생기면 다시 재 보기)
@@ -132,13 +134,14 @@ def main() -> None:
         _url(port),
         **_load_geometry(),
         min_size=MIN_SIZE,
-        background_color="#15171a",  # 화면이 뜨기 전 하얗게 번쩍이지 않게 (앱 배경색)
+        background_color="#0f1114",  # 화면이 뜨기 전 하얗게 번쩍이지 않게 (앱 배경색)
         text_select=True,  # 부품 이름 복사 등 브라우저처럼 글자 선택 가능
     )
     window.events.closing += lambda: _save_geometry(window)
 
     USER_DIR.mkdir(exist_ok=True)
-    webview.start(private_mode=False, storage_path=str(USER_DIR / "webview"))
+    webview.start(private_mode=False, storage_path=str(USER_DIR / "webview"),
+                  icon=str(ICON_FILE) if ICON_FILE.exists() else None)
     # 창을 닫으면 여기로 옴 → 서버는 daemon 이라 프로그램과 함께 끝남
 
 

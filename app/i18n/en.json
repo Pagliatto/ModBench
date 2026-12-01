@@ -1,7 +1,6 @@
 {
   "app": {
-    "title": "ModBench",
-    "skeleton": "The program skeleton is ready. The gun modding screen comes next."
+    "title": "ModBench"
   },
   "common": {
     "loading": "Loading…",
@@ -34,9 +33,12 @@
     "conflict": "Can't use with {name}"
   },
   "buy": {
-    "flea": "Flea",
-    "fleaLevel": "Flea Lv {level}",
-    "cannot": "Can't buy"
+    "flea": "Flea Market",
+    "fleaLevel": "Flea Market from Lv {level}",
+    "cannot": "No seller",
+    "trader": "{trader} LL{level}",
+    "needTrader": "{trader} from LL{level}",
+    "needQuest": "after quest “{quest}”"
   },
   "slot": {
     "pistol_grip": "Pistol grip",
@@ -72,5 +74,44 @@
     "upToDate": "tarkov.dev check done: nothing changed.",
     "notSaved": "{name} data isn't saved yet.",
     "updating": "Updating data…"
+  },
+  "home": {
+    "toHome": "Home",
+    "searchPlaceholder": "Search guns (M4, AK…)",
+    "recent": "Recently viewed",
+    "recentEmpty": "No guns viewed yet. Pick one below.",
+    "all": "All",
+    "sort": "Sort",
+    "sortBuy": "Available first",
+    "sortName": "Name",
+    "onlyBuyable": "Available only",
+    "count": "{n} guns",
+    "empty": "No guns match.",
+    "stats": "Ergo {ergo} · Recoil {recoilV} / {recoilH}",
+    "favorites": "Favorites",
+    "favAdd": "Add to favorites",
+    "favRemove": "Remove from favorites",
+    "favEmpty": "No favorites yet. Press the star on a card to add one.",
+    "sortErgoDesc": "Highest ergo",
+    "sortErgoAsc": "Lowest ergo",
+    "sortRecoilAsc": "Lowest recoil",
+    "sortRecoilDesc": "Highest recoil"
+  },
+  "levels": {
+    "button": "Level {level} · Traders",
+    "title": "My levels",
+    "option": "{level} (player {player}+)",
+    "note": "Saved right away. Buy status updates instantly."
+  },
+  "build": {
+    "back": "← Home",
+    "soon": "The build screen comes in the next step."
+  },
+  "footer": {
+    "refresh": "Refresh data",
+    "notice": "Unofficial fan tool · Not affiliated with Battlestate Games"
+  },
+  "settings": {
+    "readFailed": "Couldn't read the settings file. Another program (antivirus etc.) may be holding it. Try again shortly. Your settings are unchanged."
   }
 }
