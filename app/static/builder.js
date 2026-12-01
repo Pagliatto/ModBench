@@ -49,8 +49,9 @@ function closeBuilder() {
   builder.data = null;
 }
 
-// 레벨을 바꾼 뒤: 조립은 그대로 두고 구하는 법만 새로
-async function builderRefresh() {
+// 레벨·모드를 바꾼 뒤: 조립은 그대로 두고 구하는 법만 새로.
+// dropOnError: 모드를 바꾼 뒤처럼 옛 정보가 틀린 경우 → 못 받으면 옛 정보를 지우고 안내만
+async function builderRefresh({ dropOnError = false } = {}) {
   // 처음 열기가 아직 안 끝났으면 건드리지 않음 (그 응답이 기본 조립·기준 수치를 만들어야 함)
   if (!builder.gunId || !builder.data) return;
   const ticket = ++builder.loading;
@@ -60,7 +61,14 @@ async function builderRefresh() {
     builder.data = data;
     renderBuilder();
   } catch (error) {
+    if (ticket !== builder.loading) return;
     $("dataMsg").textContent = error.message;
+    if (dropOnError) {
+      builder.data = null;
+      $("bBody").hidden = true;
+      $("bTitle").textContent = "";
+      $("bMsg").textContent = error.message;
+    }
   }
 }
 

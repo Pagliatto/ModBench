@@ -31,8 +31,10 @@ def _optional(name: str):
 # 첫 읽기는 로그가 많으면 10초쯤 걸려서 뒤에서 읽고, 화면은 마지막 결과를 씀. 결과가 바뀌면 rev 가 올라감 → 화면이 다시 받음
 QUEST_RECHECK_SECONDS = 60  # 게임을 하는 동안 새로 끝낸 퀘스트를 이 간격으로 다시 확인 (색인 덕분에 빠름)
 _quest_lock = threading.Lock()
-_quest = {"done": frozenset(), "state": "idle", "folders": 0, "rev": 0, "checked": 0.0,
-          "running": False, "gen": 0, "again": False}  # gen: 게임 폴더를 바꿀 때마다 1씩 (읽는 중에 바뀌면 그 결과는 버리고 다시)
+_quest = {"done": frozenset(), "state": "idle", "folders": 0, "rev": 0, "checked": 0.0, "mode": "pve",
+          "running": False, "gen": 0, "again": False}
+# gen: 게임 폴더·게임 모드를 바꿀 때마다 1씩 (읽는 중에 바뀌면 그 결과는 버리고 다시)
+# mode: 그 결과가 어느 모드의 로그인지 (로그는 모드마다 따로 셈, quest_log GAME_MODES)
 
 
 def quest_snapshot() -> tuple[frozenset, dict]:
@@ -59,6 +61,23 @@ def game_dir_changed() -> None:
     refresh_quests(force=True)
 
 
+def mode_changed() -> None:
+    """게임 모드를 바꿨을 때: 다른 모드의 끝낸 퀘스트를 쓰지 않도록 비우고 그 모드 로그를 다시 읽음"""
+    with _quest_lock:
+        _quest["gen"] += 1
+        _quest.update(done=frozenset(), state="reading", folders=0)
+        _quest["rev"] += 1
+    refresh_quests(force=True)
+
+
+def _current_mode() -> str:
+    try:
+        mode = settings.load()["mode"]
+    except settings.SettingsReadError:
+        mode = "pve"
+    return mode if mode in settings.MODES else "pve"
+
+
 def refresh_quests(force: bool = False) -> None:
     """뒤에서 로그를 다시 읽음. 이미 읽는 중이면: force 는 '끝나면 한 번 더'로 예약, 아니면 건너뜀"""
     with _quest_lock:
@@ -80,6 +99,7 @@ def _read_quests() -> None:
         with _quest_lock:
             gen = _quest["gen"]
             _quest["again"] = False
+        mode = _current_mode()
         try:
             folder = settings.game_dir()
             count = settings.check_game_dir(folder) if folder else 0
@@ -89,15 +109,15 @@ def _read_quests() -> None:
             elif not count:
                 result = {"done": frozenset(), "state": "noFolder", "folders": 0}
             else:
-                result = {"done": quest_log.done_quest_ids("pve"), "state": "ok", "folders": count}
+                result = {"done": quest_log.done_quest_ids(mode), "state": "ok", "folders": count}
         except Exception:
             # 로그를 못 읽어도 화면은 그대로 (지난 결과 유지, 상태만 오류)
             result = {"done": _quest["done"], "state": "error", "folders": _quest["folders"]}
         with _quest_lock:
             if gen != _quest["gen"] or _quest["again"]:
-                continue  # 읽는 동안 게임 폴더가 바뀌었거나 다시 읽기 요청 → 이 결과는 버리고 다시
+                continue  # 읽는 동안 게임 폴더·모드가 바뀌었거나 다시 읽기 요청 → 이 결과는 버리고 다시
             changed = result["done"] != _quest["done"] or result["state"] != _quest["state"]
-            _quest.update(result, running=False, checked=time.monotonic())
+            _quest.update(result, mode=mode, running=False, checked=time.monotonic())
             if changed:
                 _quest["rev"] += 1
             return

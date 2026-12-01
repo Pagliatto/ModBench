@@ -130,10 +130,12 @@ function renderQuestState() {
 }
 
 function saveLevels(changes) {
-  // 저장 → 살 수 있나 다시 계산 (서버가 계산). 끝나면 열려 있는 설정 창도 저장된 값으로 다시 그림
+  // 저장 → 살 수 있나 다시 계산 (서버가 계산). 끝나면 열려 있는 설정 창도 저장된 값으로 다시 그림.
+  // 고친 순간의 모드를 같이 보냄: 그 사이 모드가 바뀌었으면 서버가 거절 (다른 모드 칸에 저장되지 않게)
+  const mode = state.data && state.data.settings.mode;
   queueSave(async () => {
     try {
-      await api("/api/settings", changes);
+      await api("/api/settings", mode ? { ...changes, mode } : changes);
       await loadHome();
       if (!$("build").hidden) await builderRefresh(); // 조립 화면이면 부품의 구하는 법도 다시
     } finally {

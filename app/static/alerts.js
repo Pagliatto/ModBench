@@ -79,7 +79,7 @@ async function reportText() {
   const codes = [...alertsData.codes, ...alertsData.errors.map((e) => `${e.code} (${e.type})`)];
   const when = about.dataChecked ? new Date(about.dataChecked * 1000).toISOString().slice(0, 16).replace("T", " ") + " UTC" : "-";
   return t("alerts.reportTemplate", {
-    version: info.version, windows: info.windows || "-", lang: window.LANG, data: when, quests: about.quests,
+    version: info.version, windows: info.windows || "-", lang: window.LANG, mode: about.mode, data: when, quests: about.quests,
     codes: codes.length ? codes.join(", ") : t("alerts.noCodes"), recent: info.recent,
   });
 }
