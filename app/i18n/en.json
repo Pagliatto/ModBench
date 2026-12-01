@@ -90,7 +90,6 @@
     "sortRecoilDesc": "Highest recoil"
   },
   "levels": {
-    "button": "Level {level} · Traders",
     "title": "My levels",
     "option": "{level} (player {player}+)",
     "note": "Saved right away. Buy status updates instantly."
@@ -119,20 +118,44 @@
     "notice": "Unofficial fan tool · Not affiliated with Battlestate Games"
   },
   "settings": {
-    "readFailed": "Couldn't read the settings file. Another program (antivirus etc.) may be holding it. Try again shortly. Your settings are unchanged."
+    "readFailed": "Couldn't read the settings file. Another program (antivirus etc.) may be holding it. Try again shortly. Your settings are unchanged.",
+    "title": "Settings",
+    "close": "Close",
+    "chip": "Level {level} · {n} quests",
+    "chipReading": "Level {level} · Reading logs",
+    "chipNoLog": "Level {level} · Logs not found",
+    "chipHint": "My levels and finished quests (click for settings)",
+    "tabProgress": "My progress",
+    "tabGeneral": "General",
+    "tabAbout": "About · Report",
+    "langTitle": "Language (언어)",
+    "langHelp": "Language of the screen and game info (item, trader and quest names). The screen reloads when you change it.",
+    "langAuto": "Auto (Windows: {lang})",
+    "versionTitle": "Version",
+    "devBuild": "In development (no release yet)",
+    "releases": "Releases (GitHub)",
+    "reportTitle": "Report a problem · Suggest a feature",
+    "reportHelp": "Please leave bugs and ideas on GitHub Issues. Click [Copy info] and paste it into your report to include the version and other details.",
+    "noLogFiles": "⚠ Do not upload game log files. They contain your login information.",
+    "copy": "Copy info",
+    "copied": "Copied. Paste it into your report.",
+    "copyFailed": "Couldn't copy.",
+    "reportOpen": "Open a report on GitHub",
+    "reportTemplate": "[ModBench 버그 신고 / Bug report]\n버전 / Version: v{version}\nWindows: {windows}\n화면 언어 / Language: {lang}\n데이터 확인 / Data checked: {data}\n퀘스트 로그 / Quest log: {quests}\n무엇을 하다가 / What were you doing:\n어떻게 됐나요 / What happened:\n원래는 / Expected:\n다시 해도 생기나요 / Happens again:\n※ 게임 로그 파일은 올리지 마세요 / Do not upload game log files"
   },
   "quests": {
     "done": "{n} quests done (log)",
     "reading": "Reading logs…",
     "noFolder": "Game folder not found",
     "error": "Couldn't read logs",
-    "hint": "Finished quests are read from the game logs (PvE, since your last reset). Click to change the game folder.",
+    "hint": "Finished quests are read from the game logs to know which quest-locked parts you can buy (PvE, since your last reset). Logs are only read.",
     "folderTitle": "Game folder (finished quests)",
     "folderPlaceholder": "e.g. C:\\Battlestate Games\\Escape from Tarkov",
     "folderNote": "Leave empty to look in the usual places. Logs are only read, never changed.",
     "save": "Save",
     "auto": "Find automatically",
     "saved": "Saved. Reading the logs again.",
-    "badFolder": "No game logs (Logs folder) found in that folder."
+    "badFolder": "No game logs (Logs folder) found in that folder.",
+    "title": "Finished quests (game log)"
   }
 }

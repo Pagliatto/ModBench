@@ -39,8 +39,19 @@ def _merge(base: dict, over: dict) -> dict:
 
 
 def current_lang() -> str:
-    # 설정 화면이 생기기 전까지는 윈도우 언어를 따름 (설정이 생기면 고른 언어 먼저)
-    return system_lang()
+    """화면 언어: 설정에서 고른 언어, 고르지 않았으면(자동) 윈도우 언어"""
+    return chosen_lang() or system_lang()
+
+
+def chosen_lang() -> str:
+    """설정에서 고른 언어 (없거나 설정 파일을 못 읽으면 "" = 자동)"""
+    from app import settings  # settings 가 i18n 을 부르지 않지만, 시작 순서와 상관없게 여기서 가져옴
+
+    try:
+        lang = settings.load()["lang"]
+    except settings.SettingsReadError:
+        return ""
+    return lang if lang in LANGS else ""
 
 
 def system_lang() -> str:

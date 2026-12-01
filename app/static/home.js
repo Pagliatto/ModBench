@@ -35,9 +35,11 @@ async function loadHome() {
     showQuests(state.data.data.quests);
     showData(state.data.data);
     renderAll();
+    settingsDataReady();
   } catch (error) {
     hideRoutePop();
     state.data = null;
+    renderProgressChip();
     $("grid").replaceChildren(el("p", "note error", error.message));
     if (error.json && error.json.data) showData(error.json.data);
   }
@@ -241,7 +243,7 @@ function gunImage(gun, cls) {
 // ---------- 그리기 ----------
 
 function renderAll() {
-  renderLevelsButton();
+  renderProgressChip();
   renderRecent();
   renderTypes();
   renderGrid();
@@ -392,114 +394,14 @@ function toggleFavorite(id, on) {
   });
 }
 
-// ---------- 내 레벨 창 ----------
-
-function renderLevelsButton() {
-  $("levelsBtn").textContent = t("levels.button", { level: state.data.settings.playerLevel });
-}
-
-function renderLevelsPanel() {
-  const s = state.data.settings;
-  const panel = $("levelsPanel");
-  const player = el("input");
-  player.type = "number";
-  player.min = 1;
-  player.max = state.data.maxPlayerLevel;
-  player.value = s.playerLevel;
-  player.onchange = () => {
-    const value = Math.round(Number(player.value));
-    if (!(value >= 1 && value <= state.data.maxPlayerLevel)) { player.value = s.playerLevel; return; }
-    saveLevels({ playerLevel: value });
-  };
-  const rows = [row(t("top.playerLevel"), player)];
-  for (const trader of state.data.traders) {
-    const select = el("select");
-    for (let lv = 1; lv <= trader.maxLevel; lv++) {
-      const opt = el("option", "", String(lv));
-      opt.value = lv;
-      const need = trader.playerLevels[String(lv)];
-      if (lv > 1 && need) opt.textContent = t("levels.option", { level: lv, player: need });
-      select.append(opt);
-    }
-    select.value = s.traders[trader.id] || 1;
-    select.onchange = () => saveLevels({ traders: { [trader.id]: Number(select.value) } });
-    rows.push(row(trader.name, select));
-  }
-  panel.replaceChildren(el("b", "", t("levels.title")), ...rows, el("p", "note", t("levels.note")), gameDirSection());
-}
-
-function row(label, control) {
-  const line = el("label", "row");
-  line.append(el("span", "", label), control);
-  return line;
-}
-
-function saveLevels(changes) {
-  // 저장 → 살 수 있나 다시 계산 (서버가 계산). 끝나면 열려 있는 레벨 창도 저장된 값으로 다시 그림
-  queueSave(async () => {
-    try {
-      await api("/api/settings", changes);
-      await loadHome();
-      if (!$("build").hidden) await builderRefresh(); // 조립 화면이면 부품의 구하는 법도 다시
-    } finally {
-      if (!$("levelsPanel").hidden && state.data) renderLevelsPanel();
-    }
-  });
-}
-
-function toggleLevels(open) {
-  const panel = $("levelsPanel");
-  const show = open ?? panel.hidden;
-  if (show && state.data) renderLevelsPanel();
-  panel.hidden = !show || !state.data;
-  $("levelsBtn").setAttribute("aria-expanded", String(!panel.hidden));
-}
-
 // ---------- 끝낸 퀘스트 (게임 로그) ----------
 
-// 위쪽 줄: "퀘스트 N개 완료 (로그)" / 읽는 중 / 게임 폴더를 못 찾음. 누르면 레벨 창(게임 폴더 칸)
+// 로그 상태가 바뀌면 위쪽 줄 요약 칩과 (열려 있으면) 설정 창 줄을 고침 (settings.js)
 function showQuests(q) {
-  const chip = $("questChip");
-  if (!q) { chip.hidden = true; return; }
-  chip.hidden = false;
-  const key = { ok: "quests.done", reading: "quests.reading", idle: "quests.reading", noFolder: "quests.noFolder", error: "quests.error" }[q.state] || "quests.error";
-  chip.textContent = t(key, { n: q.done });
-  chip.className = "quest-chip bar-ctl " + (q.state === "ok" ? "ok" : q.state === "noFolder" || q.state === "error" ? "warn" : "");
-  chip.title = t("quests.hint");
+  if (!q) return;
   if (state.data) state.data.data.quests = q;
-}
-
-function gameDirSection() {
-  const box = el("div", "gd");
-  box.append(el("b", "", t("quests.folderTitle")));
-  const input = el("input");
-  input.type = "text";
-  input.value = state.data.gameDir || "";
-  input.placeholder = t("quests.folderPlaceholder");
-  const msg = el("p", "note", t("quests.folderNote"));
-  const save = el("button", "btn", t("quests.save"));
-  save.type = "button";
-  const auto = el("button", "btn", t("quests.auto"));
-  auto.type = "button";
-  const send = async (path) => {
-    try {
-      const res = await api("/api/game-dir", { path });
-      state.data.gameDir = res.gameDir;
-      input.value = res.gameDir;
-      showQuests(res.quests);
-      msg.textContent = t("quests.saved");
-      msg.className = "note";
-    } catch (error) {
-      msg.textContent = error.message;
-      msg.className = "note error";
-    }
-  };
-  save.onclick = () => send(input.value);
-  auto.onclick = () => send("");
-  const buttons = el("div", "gd-buttons");
-  buttons.append(auto, save);
-  box.append(input, buttons, msg);
-  return box;
+  renderProgressChip();
+  renderQuestState();
 }
 
 // ---------- 총 열기 (조립 화면: builder.js) ----------
@@ -573,13 +475,10 @@ $("search").oninput = (e) => {
 };
 $("sort").onchange = (e) => { state.sort = e.target.value; if (state.data) renderGrid(); };
 $("onlyBuyable").onchange = (e) => { state.onlyBuyable = e.target.checked; if (state.data) renderGrid(); };
-$("levelsBtn").onclick = () => toggleLevels();
-$("questChip").onclick = (e) => { e.stopPropagation(); toggleLevels(true); };
 document.addEventListener("click", (e) => {
-  if (!e.target.closest(".levels")) toggleLevels(false);
   if (routePopSticky && !e.target.closest(".route-pop")) hideRoutePop(); // 눌러서 연 팝업은 바깥을 누르면 닫힘
 });
-document.addEventListener("keydown", (e) => { if (e.key === "Escape") { toggleLevels(false); hideRoutePop(); } });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") hideRoutePop(); });
 $("brand").onclick = (e) => { e.preventDefault(); location.hash = ""; };
 $("refreshBtn").onclick = refreshData;
 window.addEventListener("hashchange", route);

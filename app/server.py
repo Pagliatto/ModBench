@@ -6,9 +6,12 @@
 실행: python -m app.server [--open] [--port 번호]
 """
 
+import platform
+
 from flask import Flask, abort, jsonify, render_template, request, url_for
 
 from app import catalog, i18n, paths, settings, tarkov_api
+from app.version import VERSION
 
 HOST = "127.0.0.1"  # 이 PC 에서만 열림
 PORT = 8775
@@ -46,7 +49,7 @@ def require_local_page():
 
 
 def _page_lang() -> str:
-    """화면 언어. 시험용으로 주소 뒤에 ?lang=en 을 붙이면 그 언어 (설정 화면이 생기기 전까지)"""
+    """화면 언어. 화면은 늘 ?lang=… 을 붙여 부름 (시험용으로 주소에 직접 붙여도 됨). 없으면 설정 → 윈도우 언어"""
     lang = request.args.get("lang")
     return lang if lang in i18n.LANGS else i18n.current_lang()
 
@@ -148,8 +151,17 @@ def _levels_view(saved: dict) -> dict:
 
 @app.post("/api/settings")
 def api_settings():
-    """레벨 저장. 데이터의 범위(최고 레벨·상인 레벨 수) 안으로만 받음"""
+    """레벨·언어 저장. 레벨은 데이터의 범위(최고 레벨·상인 레벨 수) 안으로만 받음
+
+    언어만 바꿀 때는 게임 데이터를 묻지 않음 (데이터가 없는 오프라인 첫 실행에서도 언어는 바꿀 수 있게)
+    """
     body = _json_body()
+    lang = body.get("lang")
+    if set(body) == {"lang"}:
+        if not (isinstance(lang, str) and (lang == "" or lang in i18n.LANGS)):
+            return jsonify({"error": i18n.t("common.unknownError", _page_lang())}), 400
+        settings.update({"lang": lang})  # "" = 자동 (윈도우 언어)
+        return jsonify({"ok": True})
     changes = {}
     max_level = catalog.max_player_level()
     trader_max = {t["id"]: t["maxLevel"] for t in catalog.traders()}
@@ -162,6 +174,22 @@ def api_settings():
             if tid in trader_max and isinstance(lv, int) and not isinstance(lv, bool) and 1 <= lv <= trader_max[tid]
         }
     return jsonify(_levels_view(settings.update(changes)))
+
+
+@app.route("/api/about")
+def api_about():
+    """설정 창 '정보·신고' 탭: 버전·언어·신고 내용에 넣을 안전한 정보만 (경로·사용자 이름 없음)"""
+    lang = _page_lang()
+    data = tarkov_api.status(lang)
+    return jsonify({
+        "version": VERSION,
+        "langs": list(i18n.LANGS.items()),  # [[코드, 이름], …] 순서 유지 (사전으로 보내면 JSON 이 abc 순으로 바뀜)
+        "chosenLang": i18n.chosen_lang(),
+        "systemLang": i18n.system_lang(),
+        "windows": platform.version(),
+        "dataChecked": data["checked_at"],
+        "quests": catalog.quest_status()["state"],
+    })
 
 
 @app.post("/api/recent")
