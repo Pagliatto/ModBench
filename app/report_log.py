@@ -8,6 +8,9 @@ user_data/report.json 에 최근 기록을 모으고, 사람이 읽는 user_data
   화면(자바스크립트) 오류는 ERR-js-<화면 파일>-<줄>
 - 흐름: 프로그램 시작·종료, 정상 종료 안 됨, 알림 켜짐/꺼짐
 - 강제로 껐다 켜도 남도록 파일에 저장 (알림함은 [확인했어요] 전까지 오류를 보여 줌)
+
+자세한 오류 기록 (사용자 2026-12-01): 오류 원문·어느 줄에서 났는지(traceback·화면 stack)는 user_data/error_detail.log 에 따로.
+고칠 때 원인을 찾으려고 남김 — 경로·이름이 섞일 수 있어 report.txt(올려도 되는 파일)에는 넣지 않음. 최근 것만 (DETAIL_MAX)
 """
 
 import json
@@ -25,6 +28,9 @@ from app.paths import USER_DIR
 MAX_ENTRIES = 200
 JSON_FILE = USER_DIR / "report.json"
 TEXT_FILE = USER_DIR / "report.txt"
+DETAIL_FILE = USER_DIR / "error_detail.log"
+DETAIL_MAX = 256_000      # 바이트. 넘으면 뒤쪽 절반만 남김
+DETAIL_TEXT_MAX = 4000    # 오류 하나당 글자 수
 APP_DIR = Path(__file__).resolve().parent
 JS_FILES = frozenset(p.stem for p in (APP_DIR / "static").glob("*.js"))  # 화면 오류 코드에 쓸 수 있는 우리 화면 파일
 # 우리 화면 파일이 아닌 곳에서 난 화면 오류: 난 곳의 종류만 (errors.js)
@@ -236,10 +242,31 @@ def add(kind: str, **fields) -> None:
     _save()
 
 
+def _detail(code: str, text: str) -> None:
+    """자세한 오류 기록에 한 덩어리 추가 (시각·버전·코드 + 원문). 실패해도 프로그램은 계속"""
+    from app.version import VERSION
+    try:
+        USER_DIR.mkdir(parents=True, exist_ok=True)
+        block = f"===== {time.strftime('%Y-%m-%d %H:%M:%S')}  v{VERSION}  {code}\n{text[:DETAIL_TEXT_MAX].rstrip()}\n\n"
+        with _save_lock:
+            with open(DETAIL_FILE, "a", encoding="utf-8") as f:
+                f.write(block)
+            if DETAIL_FILE.stat().st_size > DETAIL_MAX:
+                data = DETAIL_FILE.read_bytes()[-DETAIL_MAX // 2:]
+                cut = data.find(b"=====")  # 덩어리 중간부터 시작하지 않게
+                DETAIL_FILE.write_bytes(data[cut:] if cut >= 0 else data)
+    except Exception:
+        pass
+
+
 def record_error(error: BaseException) -> str:
-    """예상 못 한 오류를 기록하고 코드를 돌려준다 (화면 오류 문장에 원문 대신 넣음)"""
+    """예상 못 한 오류를 기록하고 코드를 돌려준다 (화면 오류 문장에 원문 대신 넣음). 원문은 자세한 오류 기록에만"""
     code, name = error_code(error)
     _record(code, name)
+    try:
+        _detail(code, "".join(traceback.format_exception(type(error), error, error.__traceback__)))
+    except Exception:
+        pass
     if not getattr(sys, "frozen", False):
         try:
             traceback.print_exception(type(error), error, error.__traceback__)  # 개발 중에는 원문을 콘솔에만
@@ -248,7 +275,7 @@ def record_error(error: BaseException) -> str:
     return code
 
 
-def record_js_error(file, line, name, screen=None, hint=None) -> str | None:
+def record_js_error(file, line, name, screen=None, hint=None, detail=None) -> str | None:
     """화면(자바스크립트) 오류: 우리 화면 파일 이름·줄·오류 종류만 받는다 (원문·주소는 받지 않음).
     screen·hint 는 정해진 목록에 있는 값만 적고, 아니면 그 칸만 버린다 (오류 기록 자체는 남김)"""
     if not (isinstance(file, str) and (file in JS_FILES or file in JS_OTHER_PLACES)):
@@ -258,6 +285,8 @@ def record_js_error(file, line, name, screen=None, hint=None) -> str | None:
     if not (isinstance(name, str) and FIELD_RULES["type"].fullmatch(name)):
         return None
     code = f"ERR-js-{file}-{line if file in JS_FILES else 0}"
+    if isinstance(detail, str) and detail:
+        _detail(code, f"[{name}] (screen: {screen if screen in JS_SCREENS else '-'})\n{detail}")
     _record(code, name,
             screen=screen if isinstance(screen, str) and screen in JS_SCREENS else None,
             hint=hint if isinstance(hint, str) and hint in JS_HINTS else None)

@@ -36,6 +36,7 @@ async function loadHome() {
     showData(state.data.data);
     renderAll();
     settingsDataReady();
+    maybeOpenSetup(); // 이 모드를 처음 쓰면 캐릭터·상인 레벨 물어보기 (settings.js)
   } catch (error) {
     hideRoutePop();
     state.data = null;
@@ -448,6 +449,7 @@ async function pollData() {
     const data = await api("/api/data");
     showData(data);
     showQuests(data.quests);
+    showUpdate(data.update); // 새 버전 안내 (update.js)
     // 받기가 끝났고 (목록이 아직 없거나 데이터 번호가 바뀌었으면) 목록 다시 받기.
     // 끝낸 퀘스트(로그)가 바뀌어도 '구하는 법'이 바뀌므로 다시 받음 (조립 화면이면 그 총도)
     // 데이터가 새로 받아져도(켜 둔 동안 한 시간마다 확인, 가격 등) 조립 화면의 부품 정보를 다시 받음 — 조립은 그대로

@@ -117,7 +117,7 @@
     "clickToRemove": "Equipped · click again to remove"
   },
   "footer": {
-    "refresh": "Refresh data",
+    "refresh": "Refresh prices & data",
     "notice": "Unofficial fan tool · Not affiliated with Battlestate Games"
   },
   "settings": {
@@ -192,6 +192,10 @@
       "ERR": {
         "title": "Unexpected error",
         "body": "Something went wrong that the program couldn't handle. Reporting it with [Copy info] or report.txt helps us fix it. Click [Got it] once reported or if it's fine."
+      },
+      "UPD-01": {
+        "title": "Couldn't check for updates",
+        "body": "Couldn't reach GitHub. Check GitHub Releases for a new version yourself."
       }
     }
   },
@@ -276,5 +280,29 @@
     "lockOff": "Unlock",
     "notFoundInTime": "Too many incompatible parts to find a matching build in time. Here is the closest one. Locking the parts you want makes it faster.",
     "magazineKept": "Your current magazine is kept (it's a matter of taste)."
+  },
+  "update": {
+    "available": "Version v{latest} is out (you have v{current}).",
+    "availableShort": "Version v{latest} is available.",
+    "apply": "Update now",
+    "download": "Download",
+    "notes": "What's new",
+    "later": "Later",
+    "downloading": "Downloading the new version…",
+    "installing": "Installing the new version. The program will close and start again.",
+    "failed": "Couldn't update. Your current version is unchanged.",
+    "retry": "Try again",
+    "page": "Download page",
+    "confirm": "Update to v{latest}? The program will close and start again. Your settings and builds stay.",
+    "upToDate": "You're on the latest version.",
+    "checkFailed": "Couldn't check for a new version (check your internet connection).",
+    "check": "Check for updates",
+    "noPackage": "Version v{latest} is listed but its download isn't ready yet. Check the download page."
+  },
+  "setup": {
+    "title": "First-time setup",
+    "help": "Tell us your {mode} character's levels. They decide which parts you can buy right now. Match them to the trader screens in the game.",
+    "later": "Changes save right away. You can change them any time in Settings (gear) → My progress.",
+    "start": "Start"
   }
 }

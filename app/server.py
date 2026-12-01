@@ -15,7 +15,7 @@ import time
 from flask import Flask, abort, g, jsonify, render_template, request, url_for
 from werkzeug.exceptions import HTTPException
 
-from app import alerts, catalog, i18n, paths, recommend, report_log, settings, tarkov_api
+from app import alerts, catalog, i18n, paths, recommend, report_log, settings, tarkov_api, updater
 from app.version import VERSION
 
 HOST = "127.0.0.1"  # 이 PC 에서만 열림
@@ -132,7 +132,9 @@ def api_data():
     """tarkov.dev 데이터 상태 (화면 아래 줄) + 끝낸 퀘스트 상태 (위쪽 줄). 화면이 몇 초마다 부름 → 로그도 가끔 다시 확인"""
     catalog.refresh_quests()
     tarkov_api.auto_update()  # 켜 둔 동안 한 시간마다 dev 데이터(가격 등)도 새로 확인
-    return jsonify({**tarkov_api.status(_page_lang()), "quests": catalog.quest_status()})
+    # 화면이 실제로 뜬 뒤의 요청 = 정상 시작 → 업데이트 직후라면 옛 버전 백업 정리 (updater.cleanup)
+    updater.cleanup(started=True)
+    return jsonify({**tarkov_api.status(_page_lang()), "quests": catalog.quest_status(), "update": updater.state()})
 
 
 @app.post("/api/data/refresh")
@@ -238,6 +240,11 @@ def api_settings():
     언어만 바꿀 때는 게임 데이터를 묻지 않음 (데이터가 없는 오프라인 첫 실행에서도 언어는 바꿀 수 있게)
     """
     body = _json_body()
+    if set(body) == {"setupDone"}:
+        # 처음 설정을 마침 (그 모드). 데이터를 묻지 않음
+        if body["setupDone"] not in settings.MODES:
+            abort(400)
+        return jsonify(_levels_view(settings.update({"setupDone": body["setupDone"]})))
     lang = body.get("lang")
     if set(body) == {"lang"}:
         if not (isinstance(lang, str) and (lang == "" or lang in i18n.LANGS)):
@@ -312,6 +319,63 @@ def api_recommend():
     detail, locks, only = _recommend_input(body)
     return jsonify(recommend.recommend(detail, _number(body.get("ergoMin"), -1000, 1000), _number(body.get("recoilMax"), 0, 100000),
                                        _number(body.get("budget"), 0, 10 ** 10), locks, only, _current_input(body)))
+
+
+# ---------- 자동 업데이트 (RaidBriefer 와 같은 방식, app/updater.py) ----------
+
+@app.get("/api/update")
+def api_update():
+    """새 버전 안내용: 지금 버전·최신 버전·진행 상태"""
+    return jsonify(updater.state())
+
+
+@app.post("/api/update/apply")
+def api_update_apply():
+    """[지금 업데이트]: 받아서 확인하고 도우미를 켠 뒤 프로그램을 닫음 (exe 일 때만)"""
+    if _json_body().get("confirm") is not True:  # 정확히 true 일 때만 (실수로 온 요청이 설치를 시작하지 않게)
+        abort(400)
+    # 수동 확인이 깃허브 답을 기다리는 중이면 끝날 때까지 (받기 시작한 뒤에 받을 파일 정보가 바뀌지 않게). 10초까지만
+    if not _manual_check_lock.acquire(timeout=10):
+        return jsonify(updater.state())
+    try:
+        return jsonify(updater.apply())
+    except RuntimeError as error:
+        return jsonify({"error": str(error)}), 400
+    finally:
+        _manual_check_lock.release()
+
+
+MANUAL_CHECK_GAP = 60  # 초. 깃허브는 로그인 없이 시간당 60번만 받아 줌 → 연타해도 1분에 한 번만 물어봄
+MANUAL_CHECK_RETRY_GAP = 10  # 초. 실패했을 때는 인터넷을 고치고 금방 다시 눌러 볼 수 있게 짧게
+_manual_check_lock = threading.Lock()
+_manual_check = {"at": 0.0, "ok": None}
+
+
+@app.post("/api/update/check")
+def api_update_check():
+    """설정 → 정보·신고의 [최신 버전 확인]: 깃허브에 지금 다시 물어봄.
+    result: ok / failed(인터넷 등) / busy(켤 때 확인·받는 중·바꾸는 중이라 건너뜀)"""
+    _json_body()
+    current = updater.state()
+    if not current["check_finished"] or current["status"] in ("downloading", "installing"):
+        return jsonify({**current, "result": "busy"})
+    if not _manual_check_lock.acquire(blocking=False):
+        return jsonify({**current, "result": "busy"})
+    try:
+        current = updater.state()
+        if current["status"] in ("downloading", "installing"):
+            return jsonify({**current, "result": "busy"})
+        last_ok = _manual_check["ok"]
+        gap = MANUAL_CHECK_GAP if last_ok else MANUAL_CHECK_RETRY_GAP
+        if last_ok is not None and time.monotonic() - _manual_check["at"] < gap:
+            return jsonify({**current, "result": "ok" if last_ok else "failed"})
+        updater._set(check_error=None)
+        current = updater.check()
+        ok = current["check_error"] is None
+        _manual_check.update(at=time.monotonic(), ok=ok)
+        return jsonify({**current, "result": "ok" if ok else "failed"})
+    finally:
+        _manual_check_lock.release()
 
 
 @app.post("/api/mode")
@@ -431,7 +495,8 @@ def api_report_ack():
 def api_report_js_error():
     """화면 오류: 우리 화면 파일 이름·줄·오류 종류만 (errors.js)"""
     body = _json_body()
-    code = report_log.record_js_error(body.get("file"), body.get("line"), body.get("type"), body.get("screen"), body.get("hint"))
+    code = report_log.record_js_error(body.get("file"), body.get("line"), body.get("type"), body.get("screen"), body.get("hint"),
+                                      body.get("detail"))
     if code is None:
         abort(400)
     return jsonify({"code": code})
@@ -451,6 +516,7 @@ def serve(port: int = PORT) -> None:
     atexit.register(report_log.stopped)
     tarkov_api.update_in_background()  # 화면을 막지 않고 뒤에서 데이터 확인
     catalog.refresh_quests(force=True)  # 게임 로그도 뒤에서 읽기 시작 (첫 읽기는 10초쯤)
+    updater.check_in_background()  # 새 버전이 있는지 깃허브에 한 번 물어봄 (보내는 건 '최신 버전 알려 줘' 뿐)
     app.run(host=HOST, port=port, debug=False)
 
 

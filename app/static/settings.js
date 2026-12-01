@@ -65,6 +65,17 @@ function renderProgressTab() {
   const s = state.data.settings;
 
   const levels = setSection(t("levels.title"), t("levels.note"));
+  levels.append(levelGrid());
+
+  const quests = setSection(t("quests.title"), t("quests.hint"));
+  quests.append(el("p", "q-state", ""), gameDirSection());
+  page.replaceChildren(levels, quests);
+  renderQuestState();
+}
+
+// 캐릭터·상인 레벨 칸 (설정 '내 진행' 탭과 처음 설정 창이 같이 씀). 바꾸면 바로 저장
+function levelGrid() {
+  const s = state.data.settings;
   const grid = el("div", "lv-grid");
   const player = el("input");
   player.type = "number";
@@ -90,12 +101,45 @@ function renderProgressTab() {
     select.onchange = () => saveLevels({ traders: { [trader.id]: Number(select.value) } });
     grid.append(levelRow(trader.name, select));
   }
-  levels.append(grid);
+  return grid;
+}
 
-  const quests = setSection(t("quests.title"), t("quests.hint"));
-  quests.append(el("p", "q-state", ""), gameDirSection());
-  page.replaceChildren(levels, quests);
-  renderQuestState();
+// ---------- 처음 설정 (사용자 2026-12-01: RaidBriefer 처럼, 캐릭터·상인 레벨만) ----------
+// 그 모드를 처음 쓸 때 한 번 (PvE 처음 켤 때, PvP·시즌으로 처음 바꿀 때). [시작하기]나 닫기로 끝냄 → 다시 안 뜸
+
+const setupAsked = new Set(); // 이번 실행에서 이미 띄운 모드들 (끝내기 저장이 실패해도 다시 뜨지 않게)
+
+function maybeOpenSetup() {
+  if (!state.data || $("setupDialog").open) return;
+  const mode = state.data.settings.mode;
+  if ((state.data.settings.setupModes || []).includes(mode) || setupAsked.has(mode)) return;
+  setupAsked.add(mode);
+  renderSetup();
+  hideRoutePop();
+  $("setupDialog").showModal();
+}
+
+function renderSetup() {
+  const mode = state.data.settings.mode;
+  const names = { pve: "modes.pve", pvp: "modes.pvp", season: "modes.season" };
+  const body = $("setupBody");
+  body.replaceChildren(
+    el("p", "set-help", t("setup.help", { mode: t(names[mode] || "modes.pve") })),
+    levelGrid(),
+    el("p", "set-help", t("setup.later")),
+  );
+}
+
+async function finishSetup() {
+  const mode = state.data && state.data.settings.mode;
+  $("setupDialog").close();
+  if (!mode) return;
+  try {
+    const s = await api("/api/settings", { setupDone: mode });
+    if (state.data) state.data.settings.setupModes = s.setupModes;
+  } catch (error) {
+    showSaveError(error.message);
+  }
 }
 
 function levelRow(label, control, cls) {
@@ -140,6 +184,7 @@ function saveLevels(changes) {
       if (!$("build").hidden) await builderRefresh(); // 조립 화면이면 부품의 구하는 법도 다시
     } finally {
       if ($("settings").open && settingsTab === "progress") renderProgressTab();
+      if ($("setupDialog").open) renderSetup();
     }
   });
 }
@@ -224,7 +269,7 @@ function renderAboutTab() {
   const version = setSection(t("settings.versionTitle"), "");
   const line = el("p", "set-version", "v" + aboutInfo.version);
   if (aboutInfo.version.includes("-dev")) line.append(el("span", "dev", t("settings.devBuild")));
-  version.append(line, linkButton(RELEASES_URL, t("settings.releases")));
+  version.append(line, el("div", "update-box"), linkButton(RELEASES_URL, t("settings.releases")));
 
   // 문제 신고: 알림함과 같은 버튼 (신고 내용·링크는 alerts.js)
   const report = setSection(t("settings.reportTitle"), t("settings.reportHelp"));
@@ -240,11 +285,14 @@ function renderAboutTab() {
   actions.append(linkButton(REPORT_DISCORD, t("alerts.discord"), "btn primary"), linkButton(REPORT_GITHUB, t("alerts.github")), copy, file);
   report.append(warn, actions, msg);
   page.replaceChildren(version, report);
+  drawUpdateSettings(); // 새 버전·[최신 버전 확인] (update.js)
 }
 
 // ---------- 시작 ----------
 
 $("settingsBtn").onclick = () => openSettings();
+$("setupStart").onclick = finishSetup;
+$("setupDialog").addEventListener("cancel", () => finishSetup()); // Esc 로 닫아도 끝낸 것으로
 $("progressChip").onclick = () => openSettings("progress");
 $("setClose").onclick = () => $("settings").close();
 for (const tab of document.querySelectorAll(".set-tab")) {

@@ -21,7 +21,7 @@ from pathlib import Path
 
 import webview
 
-from app import paths, server
+from app import paths, server, updater
 
 USER_DIR = paths.USER_DIR
 WINDOW_FILE = USER_DIR / "window.json"
@@ -124,6 +124,7 @@ def main() -> None:
     port = server.PORT
     if "--port" in sys.argv:  # 시험용: 이미 켜 둔 프로그램과 겹치지 않게 다른 번호로
         port = int(sys.argv[sys.argv.index("--port") + 1])
+    updater.cleanup()  # 업데이트 직후라면 작업 폴더 정리 (실제 정리는 화면이 뜬 뒤 cleanup(started=True))
     if not _is_our_server(port):
         _start_server(port)
     # 이미 켜져 있으면(브라우저 방식으로 켰거나 창을 하나 더 열었을 때) 그 서버를 같이 씀
@@ -138,6 +139,7 @@ def main() -> None:
         text_select=True,  # 부품 이름 복사 등 브라우저처럼 글자 선택 가능
     )
     window.events.closing += lambda: _save_geometry(window)
+    updater.set_exit_handler(window.destroy)  # 업데이트할 때 창을 닫아서 도우미가 파일을 바꿀 수 있게
 
     USER_DIR.mkdir(exist_ok=True)
     webview.start(private_mode=False, storage_path=str(USER_DIR / "webview"),

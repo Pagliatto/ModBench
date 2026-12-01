@@ -11,6 +11,7 @@
 - mode        : 게임 모드 "pve"·"pvp"·"season" (위쪽 줄 버튼으로 고름, 사용자 2026-12-01: 로그로 자동 고르지 않음)
 - modeLevels  : PvP·시즌 캐릭터의 {"playerLevel", "traders"} (모드마다 캐릭터가 따로). PvE 는 맨 위 playerLevel·traders 그대로
                 → load() 등이 돌려주는 값의 playerLevel·traders 는 '지금 모드'의 것 (_view)
+- setupModes  : 처음 설정(캐릭터·상인 레벨)을 마친 모드 목록 (사용자 2026-12-01, RaidBriefer 처음 설정처럼)
 - lang        : 화면 언어 ("ko"·"en"). 비어 있으면 윈도우 언어를 따름 (i18n.current_lang)
 
 - 파일이 없으면 기본값으로 시작
@@ -98,6 +99,8 @@ def _clean(raw) -> dict:
         **_levels(raw),
         "mode": raw["mode"] if raw.get("mode") in MODES else "pve",
         "modeLevels": {mode: _levels(mode_levels[mode]) for mode in MODES[1:] if isinstance(mode_levels.get(mode), dict)},
+        # 처음 설정(캐릭터·상인 레벨)을 마친 모드 (모드마다 캐릭터가 따로라 처음 들어갈 때 한 번씩 물어봄)
+        "setupModes": [m for m in MODES if m in (raw.get("setupModes") if isinstance(raw.get("setupModes"), list) else [])],
         "recent": seen[:RECENT_MAX],
         "favorites": _id_list(raw.get("favorites"))[:FAVORITES_MAX],
         "partFavorites": _id_list(raw.get("partFavorites"))[:PART_FAVORITES_MAX],
@@ -228,6 +231,8 @@ def update(changes: dict) -> dict:
             merged["gameDir"] = changes["gameDir"]
         if "lang" in changes:
             merged["lang"] = changes["lang"]
+        if changes.get("setupDone") in MODES:
+            merged["setupModes"] = [*current["setupModes"], changes["setupDone"]]
         cleaned = _clean(merged)
         _write(cleaned)
         return _view(cleaned)
