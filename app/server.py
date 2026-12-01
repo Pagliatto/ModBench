@@ -8,6 +8,8 @@
 
 import atexit
 import platform
+import secrets
+import time
 
 from flask import Flask, abort, jsonify, render_template, request, url_for
 from werkzeug.exceptions import HTTPException
@@ -112,6 +114,12 @@ def settings_error(error):
 def settings_write_error(error):
     """설정을 저장하지 못함 (폴더 권한·읽기 전용): 안내 + 알림함 SAVE-02"""
     return jsonify({"error": i18n.t("settings.writeFailed", _page_lang())}), 503
+
+
+@app.errorhandler(settings.BuildsFullError)
+def builds_full(error):
+    """저장한 조립이 가득 참: 옛 조립을 지우지 않고 안내"""
+    return jsonify({"error": i18n.t("builds.full", _page_lang(), n=settings.BUILDS_MAX)}), 409
 
 
 @app.errorhandler(Exception)
@@ -226,6 +234,26 @@ def api_favorite():
     if not isinstance(gun_id, str) or not 0 < len(gun_id) <= 64 or not isinstance(on, bool):
         abort(400)
     return jsonify(_levels_view(settings.set_favorite(gun_id, on)))
+
+
+@app.post("/api/builds")
+def api_build_save():
+    """조립 저장 {"id"?: 고칠 조립, "name", "gun", "code"}. id 가 없으면 새 id. 돌려주는 값 = 설정 전체"""
+    body = _json_body()
+    build_id = body.get("id") or secrets.token_hex(8)
+    entry = settings.valid_build({"id": build_id, "name": body.get("name"), "gun": body.get("gun"),
+                                  "code": body.get("code"), "saved": time.time()})
+    if entry is None:
+        abort(400)
+    return jsonify(_levels_view(settings.save_build(entry)))
+
+
+@app.post("/api/builds/delete")
+def api_build_delete():
+    build_id = _json_body().get("id")
+    if not (isinstance(build_id, str) and settings.HEX_ID.fullmatch(build_id)):
+        abort(400)
+    return jsonify(_levels_view(settings.delete_build(build_id)))
 
 
 @app.post("/api/part-favorite")

@@ -244,6 +244,7 @@ function gunImage(gun, cls) {
 
 function renderAll() {
   renderProgressChip();
+  renderBuilds();
   renderRecent();
   renderTypes();
   renderGrid();
