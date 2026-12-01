@@ -46,7 +46,7 @@ META_FILE = CACHE_DIR / "_meta.json"  # PvE (옛 이름 그대로). PvP 는 _met
 CHECK_HOURS = 1  # 이 시간마다 바뀐 게 있는지 확인
 # 저장 모양 번호: 남기는 칸(KEEP_ITEM_FIELDS 등)을 바꾸면 1 올림 → 옛 저장본은 ETag 없이 한 번 새로 받음
 # (안 올리면 서버는 '그대로예요(304)'라고 해서 새 칸이 영영 안 들어옴)
-CACHE_VERSION = 6  # 3: maxPlayerLevel / 4: barters / 5: crafts·tasks·hideout·maps 이름·questItems / 6: 자리 이름
+CACHE_VERSION = 7  # 3: maxPlayerLevel / 4: barters / 5: crafts·tasks·hideout·maps 이름·questItems / 6: 자리 이름 / 7: 플리 가격
 TIMEOUT_SECONDS = 60
 
 DATA_FILES = [
@@ -71,6 +71,8 @@ KEEP_ITEM_FIELDS = (
     "ergonomicsModifier", "recoilModifier", "accuracyModifier", "weight", "velocity",
     "conflictingItems", "conflictingSlotIds", "conflictingCategories",
     "buyFromTrader", "minLevelForFlea", "containsItems",
+    # 가격 (사용자 2026-12-01: 플리는 24시간 평균). 상인 가격은 buyFromTrader 의 priceRUB (루블 환산)
+    "avg24hPrice",
     "iconLink", "gridImageLink", "baseImageLink", "image512pxLink", "wikiLink",
 )
 KEEP_NAME_SUFFIXES = {"items": (" Name", " ShortName"), "tasks": (" name",), "traders": None, "hideout": None}  # None = 다 남김

@@ -235,5 +235,15 @@
     "switching": "Switching to {mode} data…",
     "seasonNote": "Season uses PvP data (tarkov.dev has no separate season data)",
     "changedWhileSaving": "The game mode changed while saving, so this wasn't saved. Change it again in the current mode."
+  },
+  "price": {
+    "rub": "₽{n}",
+    "fromFlea": "Cheapest: Flea Market (24h average)",
+    "fromTrader": "Cheapest: {trader} (available at your level)",
+    "sortCheap": "Cheapest first",
+    "total": "Total about",
+    "withGun": "(incl. base weapon)",
+    "unknown": "{n} without a price left out",
+    "totalHint": "Cheapest way to buy the base weapon and fitted parts now (trader price or Flea Market 24h average). Barters, crafts and parts you can't buy yet are left out"
   }
 }

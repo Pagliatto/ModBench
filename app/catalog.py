@@ -224,11 +224,16 @@ def obtain_routes(sources: list, barters: list, crafts: list, rewards: list, rai
         for item_id, offer in pairs:
             level, need_quest, ready = check(offer)
             route = {"kind": kind, "trader": offer["trader"], "level": level, "item": item_id, "ready": ready}
+            if kind == "trader" and _price(offer.get("priceRUB")):
+                route["price"] = offer["priceRUB"]  # 루블 환산 (달러·유로 상인도)
             if need_quest:
                 route["quest"] = offer["taskUnlock"]
             if kind == "barter":
                 route["cost"] = _cost(offer)
-            rank = (not ready, level, need_quest)
+            # 같은 상인의 여러 판매(총의 프리셋들·레벨별 판매): 지금 되는 것 중에는 싼 것 (가격 모르는 것은 뒤),
+            # 아직 안 되는 것 중에는 가장 쉬운 조건 (검수 15: 레벨만 보면 더 싼 판매를 버림)
+            price = route.get("price")
+            rank = (False, price is None, price or 0, level) if ready else (True, level, need_quest)
             old = chosen.get(offer["trader"])
             if old is None or rank < old[0]:
                 chosen[offer["trader"]] = (rank, route)
@@ -243,7 +248,10 @@ def obtain_routes(sources: list, barters: list, crafts: list, rewards: list, rai
     if flea.get("enabled") is True and isinstance(base, int) and not isinstance(base, bool) \
             and "noFlea" not in (flea_item.get("types") or ()):
         level = max(base, _int(flea_item.get("minLevelForFlea"), 0))
-        routes.append({"kind": "flea", "level": level, "ready": user["playerLevel"] >= level})
+        route = {"kind": "flea", "level": level, "ready": user["playerLevel"] >= level}
+        if _price(flea_item.get("avg24hPrice")):
+            route["price"] = flea_item["avg24hPrice"]  # 24시간 평균 (사용자 2026-12-01)
+        routes.append(route)
 
     stations = {}
     for craft in crafts:
@@ -261,11 +269,33 @@ def obtain_routes(sources: list, barters: list, crafts: list, rewards: list, rai
 
     def order(route):
         if route["ready"] is True:
-            return 0, NOW_KINDS.index(route["kind"]), route.get("level", 0)
+            # 지금 되는 것은 싼 것부터 (가격 모르는 것은 뒤) → 첫 배지 = 가장 싼 곳 (사용자 2026-12-01)
+            price = route.get("price")
+            return 0, price is None, price or 0, NOW_KINDS.index(route["kind"]), route.get("level", 0)
         if route["ready"] is False:
             return 1, route.get("level", 0), "quest" in route, NOW_KINDS.index(route["kind"])
         return 2, OTHER_KINDS.index(route["kind"]), route.get("level", 0)
     return sorted(routes, key=order)
+
+
+def _price(value) -> bool:
+    """쓸 수 있는 가격인지 (양의 정수·소수, 참/거짓 아님)"""
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and 0 < value < 1e12  # 무한대·터무니없는 값 거름
+
+
+def best_price(routes: list) -> dict | None:
+    """지금 살 수 있는 가장 싼 값 {"price", "kind", "trader"?}. 상인 돈·플리만 (교환은 값을 못 매김). 없으면 None"""
+    best = None
+    for r in routes:  # 원래 값으로 비교하고 마지막에 반올림 (먼저 반올림하면 더 비싼 곳이 고를 수 있음, 검수 15)
+        if r["ready"] is True and r["kind"] in ("trader", "flea") and _price(r.get("price")):
+            if best is None or r["price"] < best["price"]:
+                best = r
+    if best is None:
+        return None
+    out = {"price": round(best["price"]), "kind": best["kind"]}
+    if best.get("trader"):
+        out["trader"] = best["trader"]
+    return out
 
 
 def summary(routes: list) -> str:
@@ -492,6 +522,7 @@ def gun_detail(gun_id: str, lang: str | None = None) -> dict | None:
                 "slots": slots,
                 "routes": routes,
                 "buy": summary(routes),
+                "price": best_price(routes),
             }
         for slot in slots:
             for iid in slot["allowed"]:
@@ -517,6 +548,9 @@ def gun_detail(gun_id: str, lang: str | None = None) -> dict | None:
             "weight": _num(gun.get("weight")),
             "fireRate": gp.get("fireRate") if isinstance(gp.get("fireRate"), int) else None,
             "slots": gun_slots or [],
+            # 총몸만의 가장 싼 값 (조립 합계 = 총몸 + 끼운 부품). 기본 프리셋 값이 아님
+            "price": best_price(obtain_routes(sources=[gun], barters=[], crafts=[], rewards=[], raids=[],
+                                              flea_item=gun, user=user, flea=flea, quests=quests)),
             # dev 기본 프리셋 수치 (계산이 맞는지 화면에서 비교·시험용)
             "presetStats": {"ergo": stats.get("ergonomics"), "recoilV": stats.get("recoilVertical"),
                             "recoilH": stats.get("recoilHorizontal")},

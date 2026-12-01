@@ -235,5 +235,15 @@
     "switching": "{mode} 데이터로 바꾸는 중…",
     "seasonNote": "시즌은 PvP 데이터를 써요 (tarkov.dev 에 시즌 데이터가 따로 없어요)",
     "changedWhileSaving": "저장하는 사이에 게임 모드가 바뀌어서 저장하지 않았어요. 지금 모드에서 다시 고쳐 주세요."
+  },
+  "price": {
+    "rub": "{n}₽",
+    "fromFlea": "가장 싼 곳: 플리마켓 (24시간 평균)",
+    "fromTrader": "가장 싼 곳: {trader} (지금 내 레벨로 살 수 있음)",
+    "sortCheap": "싼 순",
+    "total": "합계 약",
+    "withGun": "(총몸 포함)",
+    "unknown": "가격 모름 {n}개 빼고",
+    "totalHint": "총몸과 끼운 부품을 지금 가장 싸게 살 때의 합 (상인 가격·플리마켓 24시간 평균). 교환·제작·아직 못 사는 것은 빠짐"
   }
 }
