@@ -80,6 +80,7 @@ main { flex: 1; overflow: auto; padding: 12px 16px; }
 /* 조건이 길면(퀘스트 이름 등) 줄을 바꿔 다 보이게. 끊기는 곳은 ' / ' 와 상인·퀘스트 묶음 사이 */
 .badge.b-x { border-radius: 8px; }
 .b-t { background: #1d4a32; color: #a3f2bf; } .b-f { background: #4a4120; color: #ffdb73; } .b-x { background: #532a2a; color: #ffb4b4; }
+.b-b { background: #1f3a55; color: #a9d4ff; }  /* 교환 (파랑) */
 
 /* 즐겨찾기 별 (그림이라 정확히 가운데) */
 .star { position: absolute; top: 10px; right: 10px; width: 28px; height: 28px; padding: 0; border-radius: 50%;

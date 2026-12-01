@@ -19,56 +19,91 @@ def done_quests() -> frozenset:
 
 # ---------- 살 수 있나 ----------
 
-def buy_status(item: dict, user: dict, flea: dict, quests: frozenset) -> dict:
-    """그 아이템을 지금 살 수 있는지 (시제품 규칙, design.md 5번)
+def _level(offer: dict) -> int:
+    value = offer.get("minTraderLevel")
+    return value if isinstance(value, int) and not isinstance(value, bool) else 1
 
-    - 상인: 상인 레벨 ≥ minTraderLevel 이고 (퀘스트 조건 없음 또는 끝낸 퀘스트) → {"state": "trader"}
-    - 아니면 플리: noFlea 아님 + 플리 켜짐 + 캐릭터 레벨 ≥ max(플리 최소 레벨, 아이템 minLevelForFlea) → {"state": "flea"}
-    - 아니면 {"state": "locked", "needs": [가장 쉬운 조건 …]} / 살 방법이 아예 없으면 {"state": "none"}
+
+def barter_index() -> dict | None:
+    """교환으로 받는 아이템 id → 그 교환 목록 (dev barters 의 offeredItem).
+    교환 파일이 아직 없으면(예전 버전에서 넘어와 인터넷이 없을 때) None → 나머지 화면은 그대로 보여 줌"""
+    try:
+        barters = tarkov_api.load("barters")["barters"]
+    except tarkov_api.DataError:
+        return None
+    index = {}
+    for barter in barters:
+        offered = barter.get("offeredItem") if isinstance(barter.get("offeredItem"), dict) else {}
+        if isinstance(offered.get("item"), str) and isinstance(barter.get("trader"), str):
+            index.setdefault(offered["item"], []).append(barter)
+    return index
+
+
+def buy_status(sources: list, barters: list, flea_item: dict, user: dict, flea: dict, quests: frozenset) -> dict:
+    """그것을 지금 구할 수 있는지 (design.md 5번 규칙 + 교환, 2026-12-01)
+
+    sources : 돈으로 사는 후보 아이템들 (총이면 기본 프리셋·다른 프리셋·총몸, 부품이면 그 부품 하나)
+    barters : 같은 후보들을 주는 교환 목록
+    flea_item : 플리마켓 판단에 쓰는 아이템 (총이면 기본 프리셋)
+
+    순서: 상인에게 돈으로 → 플리마켓 → 상인 교환 → 아직 안 됨(가장 쉬운 조건 둘) → 방법 없음
+    - 상인·교환: 상인 레벨 ≥ minTraderLevel 이고 (퀘스트 조건 없음 또는 끝낸 퀘스트)
+    - 플리: 켜짐 + 캐릭터 레벨 ≥ max(플리 최소 레벨, 아이템 minLevelForFlea), noFlea 아님. 정보가 없으면 플리로 단정 안 함
     """
     trader_levels = user["traders"]
-    offers = [o for o in item.get("buyFromTrader") or [] if isinstance(o, dict) and isinstance(o.get("trader"), str)]
 
-    def level_of(offer):
-        value = offer.get("minTraderLevel")
-        return value if isinstance(value, int) else 1
+    def ready(offer):
+        return _level(offer) <= trader_levels.get(offer["trader"], 1) and (not offer.get("taskUnlock") or offer["taskUnlock"] in quests)
 
-    ready = [o for o in offers
-             if level_of(o) <= trader_levels.get(o["trader"], 1) and (not o.get("taskUnlock") or o["taskUnlock"] in quests)]
-    if ready:
-        best = min(ready, key=level_of)
-        return {"state": "trader", "trader": best["trader"], "level": level_of(best)}
+    money = [(src["id"], o) for src in sources for o in src.get("buyFromTrader") or ()
+             if isinstance(o, dict) and isinstance(o.get("trader"), str)]
+    trades = [b for b in barters if isinstance(b, dict) and isinstance(b.get("trader"), str)]
 
-    # 플리: 켜짐(enabled 가 true)과 최소 레벨을 데이터로 확인할 수 있을 때만. 모르면 '살 수 있음'으로 단정하지 않음
+    now = [(item_id, o) for item_id, o in money if ready(o)]
+    if now:
+        item_id, best = min(now, key=lambda pair: _level(pair[1]))
+        return {"state": "trader", "trader": best["trader"], "level": _level(best), "item": item_id}
+
     flea_level = None
     base = flea.get("minPlayerLevel")
     if (flea.get("enabled") is True and isinstance(base, int) and not isinstance(base, bool)
-            and "noFlea" not in (item.get("types") or ())):
-        own = item.get("minLevelForFlea")
+            and "noFlea" not in (flea_item.get("types") or ())):
+        own = flea_item.get("minLevelForFlea")
         flea_level = max(base, own if isinstance(own, int) and not isinstance(own, bool) else 0)
         if user["playerLevel"] >= flea_level:
             return {"state": "flea", "level": flea_level}
 
-    # 가장 쉬운 조건: 상인마다 (낮은 레벨, 같으면 퀘스트 없는 것) 하나씩 → 그중 쉬운 순
-    def need_of(offer):
-        need = {"kind": "trader", "trader": offer["trader"], "level": level_of(offer)}
+    trade_now = [b for b in trades if ready(b)]
+    if trade_now:
+        best = min(trade_now, key=_level)
+        return {"state": "barter", "trader": best["trader"], "level": _level(best),
+                "item": best["offeredItem"]["item"], "cost": _cost(best)}
+
+    # 가장 쉬운 조건: (종류·상인)마다 (낮은 레벨, 같으면 퀘스트 없는 것) 하나씩 → 쉬운 순 (같으면 돈 구매가 앞)
+    best = {}
+    for kind, item_id, offer in [("trader", i, o) for i, o in money] + [("barter", b["offeredItem"]["item"], b) for b in trades]:
+        need = {"kind": kind, "trader": offer["trader"], "level": _level(offer), "item": item_id}
         if offer.get("taskUnlock") and offer["taskUnlock"] not in quests:
             need["quest"] = offer["taskUnlock"]
-        return need
-
-    best_per_trader = {}
-    for need in map(need_of, offers):
-        key = (need["level"], "quest" in need)
-        old = best_per_trader.get(need["trader"])
-        if old is None or key < (old["level"], "quest" in old):
-            best_per_trader[need["trader"]] = need
-    trader_needs = sorted(best_per_trader.values(), key=lambda n: (n["level"], "quest" in n))
-    # 배지에는 두 개까지: 플리 조건이 있으면 '가장 쉬운 상인 + 플리', 없으면 쉬운 상인 둘 (플리가 잘리지 않게)
-    if flea_level is not None:
-        needs = trader_needs[:1] + [{"kind": "flea", "level": flea_level}]
-    else:
-        needs = trader_needs[:2]
+        if kind == "barter":
+            need["cost"] = _cost(offer)
+        key = (kind, offer["trader"])
+        if key not in best or _need_key(need) < _need_key(best[key]):
+            best[key] = need
+    candidates = sorted(best.values(), key=_need_key)
+    # 배지에는 두 개까지: 플리 조건이 있으면 '가장 쉬운 상인 조건 + 플리', 없으면 쉬운 조건 둘
+    needs = candidates[:1] + [{"kind": "flea", "level": flea_level}] if flea_level is not None else candidates[:2]
     return {"state": "locked", "needs": needs} if needs else {"state": "none"}
+
+
+def _need_key(need: dict) -> tuple:
+    return need["level"], "quest" in need, need["kind"] == "barter"
+
+
+def _cost(barter: dict) -> list:
+    """교환에 내야 하는 것 [{item, count}] (이름은 화면용 names 사전에서)"""
+    return [{"item": r["item"], "count": r.get("count", 1)} for r in barter.get("requiredItems") or ()
+            if isinstance(r, dict) and isinstance(r.get("item"), str)]
 
 
 def user_levels(user: dict, traders_list: list, max_level: int) -> dict:
@@ -102,6 +137,14 @@ def guns(lang: str | None = None) -> dict:
     user = user_levels(settings.load(), trader_list, max_player_level())
     flea = data.get("fleaMarket") or {}
     quests = done_quests()
+    trades = barter_index()
+    barters_missing = trades is None
+    trades = trades or {}
+    presets_of = {}  # 총 id → 그 총의 완성 총(프리셋)들
+    for other in items.values():
+        base = (other.get("properties") or {}).get("baseItem") if "preset" in (other.get("types") or ()) else None
+        if isinstance(base, str):
+            presets_of.setdefault(base, []).append(other)
     out, type_count = [], {}
     for item in items.values():
         if "gun" not in (item.get("types") or ()):
@@ -123,27 +166,51 @@ def guns(lang: str | None = None) -> dict:
             "recoilV": stats.get("recoilVertical"),
             "recoilH": stats.get("recoilHorizontal"),
             "image": preset.get("image512pxLink") or preset.get("gridImageLink") or item.get("gridImageLink"),
-            "buy": buy_status(preset, user, flea, quests),
+            # 구하는 방법: 기본 프리셋뿐 아니라 같은 총의 다른 프리셋·총몸도 (교환이 다른 프리셋으로 나오는 경우가 많음)
+            "buy": buy_status(
+                sources=[preset] + [p for p in presets_of.get(item["id"], []) if p["id"] != preset["id"]] + [item],
+                barters=[b for src in [item] + presets_of.get(item["id"], []) for b in trades.get(src["id"], [])],
+                flea_item=preset, user=user, flea=flea, quests=quests),
         })
     types = [{"id": cid, "name": names(categories[cid].get("name", "")), "count": n}
              for cid, n in sorted(type_count.items(), key=lambda kv: -kv[1]) if cid in categories]
-    return {"guns": out, "types": types, "traders": trader_list, "quests": quest_names(out, lang), "settings": user}
+    return {"guns": out, "types": types, "traders": trader_list, "quests": quest_names(out, lang),
+            "itemNames": item_names(out, names), "settings": user,
+            "bartersMissing": barters_missing}  # 교환 정보가 없으면 '판매·교환 없음' 이라고 단정하지 않게
+
+
+def _statuses(gun_list: list):
+    for gun in gun_list:
+        yield gun["buy"]
+        yield from gun["buy"].get("needs", [])
 
 
 def quest_names(gun_list: list, lang: str | None) -> dict:
     """목록에 나온 퀘스트 조건의 이름 (dev 그대로)"""
-    ids = {need["quest"] for g in gun_list for need in g["buy"].get("needs", []) if need.get("quest")}
+    ids = {s["quest"] for s in _statuses(gun_list) if s.get("quest")}
     if not ids:
         return {}
     names = tarkov_api.Translator("tasks", lang)
     return {qid: names(f"{qid} name") for qid in ids}
 
 
+def item_names(gun_list: list, names) -> dict:
+    """구하는 방법에 나온 아이템(받는 것·교환에 내는 것) 이름 (dev 그대로, 화면 설명용)"""
+    ids = set()
+    for s in _statuses(gun_list):
+        if s.get("item"):
+            ids.add(s["item"])
+        ids.update(c["item"] for c in s.get("cost", []))
+    return {iid: names(f"{iid} Name") for iid in ids}
+
+
 def traders(lang: str | None = None) -> list:
-    """레벨 창에 보일 상인: 우리 아이템(총·부품)을 파는 상인만, dev 순서대로"""
+    """레벨 창에 보일 상인: 우리 아이템(총·부품·완성 총)을 팔거나 교환해 주는 상인만, dev 순서대로
+    (레프처럼 돈 판매는 없고 교환만 있는 상인도 들어감)"""
     data = _data()
     selling = {o.get("trader") for item in data["items"].values() for o in item.get("buyFromTrader") or ()
                if isinstance(o, dict)}
+    selling |= {b.get("trader") for item_id, trades in (barter_index() or {}).items() if item_id in data["items"] for b in trades}
     names = tarkov_api.Translator("traders", lang)
     out = []
     for tid, trader in tarkov_api.load("traders").items():

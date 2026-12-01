@@ -14,6 +14,7 @@
 - pve_items_ko/en : 아이템·종류 이름 (Name·ShortName 만)
 - pve_traders(+_ko/en) : 상인 레벨 조건·이름
 - pve_tasks_ko/en : 퀘스트 이름 (퀘스트로 풀리는 부품 표시용, name 만)
+- pve_barters     : 상인 교환 목록 {"barters": [...]} (dev 는 목록 그대로 줌 → 사전으로 감쌈)
 - _meta.json      : 파일별 ETag(버전 표시)와 마지막 확인 시각
 """
 
@@ -35,14 +36,18 @@ META_FILE = CACHE_DIR / "_meta.json"
 CHECK_HOURS = 1  # 이 시간마다 바뀐 게 있는지 확인
 # 저장 모양 번호: 남기는 칸(KEEP_ITEM_FIELDS 등)을 바꾸면 1 올림 → 옛 저장본은 ETag 없이 한 번 새로 받음
 # (안 올리면 서버는 '그대로예요(304)'라고 해서 새 칸이 영영 안 들어옴)
-CACHE_VERSION = 3  # 3: playerLevels → maxPlayerLevel 추가
+CACHE_VERSION = 4  # 3: maxPlayerLevel 추가 / 4: barters(교환) 추가
 TIMEOUT_SECONDS = 60
 
 DATA_FILES = [
     "items", "items_ko", "items_en",
     "traders", "traders_ko", "traders_en",
     "tasks_ko", "tasks_en",
+    "barters",  # 상인 교환 (물물교환). 돈으로 못 사는 총·부품도 교환으로 나오는 경우가 많음
 ]
+# 없어도 화면은 열리는 파일 (예: 예전 버전에서 넘어와 아직 못 받았고 인터넷도 없을 때). 받기는 똑같이 시도함
+OPTIONAL_FILES = {"barters"}
+KEEP_BARTER_FIELDS = ("trader", "minTraderLevel", "taskUnlock", "requiredItems", "offeredItem", "buyLimit")
 
 # items 에서 남길 것: 이 종류(types)가 하나라도 있는 아이템, 그리고 아래 칸만
 KEEP_TYPES = {"gun", "mods", "preset"}
@@ -117,6 +122,11 @@ def _compact(name: str, data):
             # 캐릭터 최고 레벨 (레벨 입력 칸의 끝). 경험치 표 길이 = 레벨 수
             "maxPlayerLevel": len(data.get("playerLevels") or []) or None,
         }
+    if name == "barters":
+        return {"barters": [
+            {key: barter[key] for key in KEEP_BARTER_FIELDS if key in barter}
+            for barter in data if isinstance(barter, dict)
+        ]}
     kind, _, lang = name.partition("_")
     suffixes = KEEP_NAME_SUFFIXES.get(kind)
     if lang and suffixes:
@@ -127,6 +137,11 @@ def _compact(name: str, data):
 def _validate(name: str, data) -> None:
     """모양이 맞는지. 빈 데이터도 실패로 본다 (서버 장애 때 빈 응답이 좋은 저장본을 덮지 않게)"""
     bad = ValueError(i18n.t("data.notSaved", name=name))
+    if name == "barters":  # 받은 그대로는 목록, 저장 모양은 {"barters": 목록}
+        entries = data.get("barters") if isinstance(data, dict) else data
+        if not isinstance(entries, list) or not entries or not all(isinstance(v, dict) for v in entries):
+            raise bad
+        return
     if not isinstance(data, dict) or not data:
         raise bad
     if name == "items":
@@ -143,8 +158,8 @@ def _validate(name: str, data) -> None:
 
 def _entry_count(name: str, data) -> int:
     """비교할 항목 수 (저장 모양 기준): items 는 아이템 수, 나머지는 사전 크기"""
-    entries = data.get("items") if name == "items" else data
-    return len(entries) if isinstance(entries, dict) else 0
+    entries = data.get(name) if name in ("items", "barters") else data
+    return len(entries) if isinstance(entries, (dict, list)) else 0
 
 
 def _check_not_partial(name: str, compact) -> None:
@@ -252,7 +267,8 @@ def update_failed() -> bool:
 
 
 def _all_saved() -> bool:
-    return all(_usable(name) for name in DATA_FILES)
+    """꼭 있어야 하는 파일이 다 있는지 (교환처럼 없어도 화면을 열 수 있는 파일은 빼고)"""
+    return all(_usable(name) for name in DATA_FILES if name not in OPTIONAL_FILES)
 
 
 def _usable(name: str) -> bool:
@@ -301,7 +317,9 @@ def update_all(force: bool = False) -> str:
             # 첫 시도는 파일의 next_try 를 따르지 않음 (인터넷을 고치고 다시 켰을 때 최대 60분 기다리지 않게)
             if _retry_after and time.monotonic() < _retry_after:
                 return _result_message()
-            if not meta["stale"] and _all_saved() and 0 <= time.time() - meta["checked_at"] < CHECK_HOURS * 3600:
+            # 한 시간 안에 확인했어도 빠진 파일(교환 등 없어도 되는 파일 포함)이 있으면 받으러 감
+            if (not meta["stale"] and all(_usable(name) for name in DATA_FILES)
+                    and 0 <= time.time() - meta["checked_at"] < CHECK_HOURS * 3600):
                 return data_message()
         return _update(meta)
 
