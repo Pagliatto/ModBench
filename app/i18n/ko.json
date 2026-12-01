@@ -29,7 +29,7 @@
     "pickHint": "왼쪽에서 부품 자리를 누르세요",
     "pickTitle": "{slot} 고르기 ({n})",
     "remove": "빼기",
-    "detail": "에르고 {ergo} · 반동 {recoil}% · {weight}kg",
+    "detail": "에르고 {ergo} · 반동 {recoil} · {weight}",
     "conflict": "같이 못 씀: {name}"
   },
   "buy": {

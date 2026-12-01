@@ -29,7 +29,7 @@
     "pickHint": "Click a slot on the left",
     "pickTitle": "Choose {slot} ({n})",
     "remove": "Remove",
-    "detail": "Ergo {ergo} · Recoil {recoil}% · {weight}kg",
+    "detail": "Ergo {ergo} · Recoil {recoil} · {weight}",
     "conflict": "Can't use with: {name}"
   },
   "buy": {

@@ -399,7 +399,16 @@ function optionRow(row, o, now, current) {
   const info = el("div", "b-opt-info");
   info.append(el("span", "b-opt-name", part.name));
   const ergo = signedNum(part.ergo), recoil = signedNum(part.recoil);
-  info.append(el("span", "b-opt-stat", t("parts.detail", { ergo, recoil, weight: part.weight })));
+  // 부품 수치 줄: 좋아지는 값 초록, 나빠지는 값 빨강 (에르고는 +가 좋음, 반동은 -가 좋음). 무게는 색 없음
+  const statLine = el("span", "b-opt-stat");
+  const colored = (text, value, higherIsBetter) =>
+    el("b", value === 0 ? "" : ((value > 0) === higherIsBetter ? "up" : "down"), text);
+  statLine.append(...tNodes("parts.detail", {
+    ergo: colored(ergo, part.ergo, true),
+    recoil: colored(recoil + "%", part.recoil, false),
+    weight: el("span", "", part.weight + "kg"),
+  }));
+  info.append(statLine);
   const preview = el("span", "b-opt-preview");
   preview.append(previewPart("stats.ergo", now.ergo, after.ergo, true), previewPart("stats.recoilV", now.recoilV, after.recoilV, false));
   info.append(preview);
