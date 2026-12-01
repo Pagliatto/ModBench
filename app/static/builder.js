@@ -429,7 +429,13 @@ function optionRow(row, o, now, current) {
   info.append(preview);
   if (conflict) info.append(el("span", "b-opt-conflict", t("parts.conflict", { name: conflict.name })));
   div.append(partStar(part), partIcon(part, "b-icon big"), info, firstBadge(part));
-  div.onclick = () => { if (!conflict) choose(row.path, part.id); };
+  // 끼운 부품을 한 번 더 누르면 빼기 (사용자 2026-12-01). 필수 자리도 뺄 수 있음 → 빈 필수 자리 경고가 뜸
+  const equipped = part.id === current;
+  div.onclick = () => { if (!conflict) choose(row.path, equipped ? null : part.id); };
+  if (equipped) {
+    div.title = part.name + "\n" + t("build.clickToRemove");
+    info.append(el("span", "b-opt-hint", t("build.clickToRemove")));
+  }
   // 마우스를 올리면 위 게이지에 바뀔 만큼 미리 보기
   div.onmouseenter = () => renderStats(after);
   div.onmouseleave = () => renderStats();
