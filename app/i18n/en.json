@@ -29,11 +29,12 @@
   "parts": {
     "pickHint": "Click a slot on the left",
     "pickTitle": "Choose {slot} ({n})",
-    "remove": "Remove",
+    "remove": "Remove from this slot",
     "detail": "Ergo {ergo} · Recoil {recoil} · {weight}",
     "conflict": "Can't use with: {name}",
     "pvErgo": "Ergo",
-    "pvRecoilV": "V. recoil"
+    "pvRecoilV": "V. recoil",
+    "removed": "Empty"
   },
   "buy": {
     "flea": "Flea Market",
@@ -111,7 +112,6 @@
     "requiredNote": "* Required slot. Click a row to choose a part on the right.",
     "pickSearch": "Search parts",
     "rpm": "{n} rpm",
-    "sortFav": "Favorites first",
     "onlyFav": "Favorites only",
     "missingRequired": "⚠ {n} required slot(s) empty. The gun can't be used in game like this.",
     "clickToRemove": "Equipped · click again to remove"

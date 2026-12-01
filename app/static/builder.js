@@ -12,6 +12,7 @@ const builder = {
   selPath: null,   // 고른 자리 경로
   pickSearch: "",
   pickSort: "buy",
+  centerCurrent: false, // 다음에 부품 목록을 그릴 때 지금 끼운 부품을 가운데로 (자리를 눌렀을 때)
   pickOnlyBuyable: false,
   pickOnlyFav: false,
   loading: 0,      // 늦게 온 응답이 새 총을 덮지 않게 (요청 번호)
@@ -44,6 +45,7 @@ async function openBuilder(gunId) {
 }
 
 function closeBuilder() {
+  hideImagePop();
   builder.loading++;
   builder.gunId = null;
   builder.saved = null;
@@ -327,9 +329,44 @@ function partIcon(part, cls) {
     img.src = part.icon;
     img.onerror = () => img.remove();
     box.append(img);
+    // 사진에 마우스를 올리면 크게 (사용자 2026-12-01: 부품 자리·부품 고르기 둘 다)
+    if (part.image) {
+      box.onmouseenter = () => showImagePop(part, box);
+      box.onmouseleave = hideImagePop;
+    }
   }
   return box;
 }
+
+// ---------- 부품 사진 크게 보기 ----------
+
+const imagePop = el("div", "img-pop");
+imagePop.hidden = true;
+document.body.append(imagePop);
+
+function showImagePop(part, anchor) {
+  const img = el("img");
+  img.alt = "";
+  img.src = part.image;
+  // 큰 사진이 안 되면 작은 사진으로 한 번만 (그것도 안 되면 그만: 같은 주소를 계속 다시 부르지 않게)
+  img.onerror = () => { img.onerror = null; if (part.icon && img.src !== part.icon) img.src = part.icon; };
+  imagePop.replaceChildren(img, el("div", "img-pop-name", part.name));
+  imagePop.hidden = false;
+  // 사진 오른쪽에, 화면 밖으로 나가면 왼쪽·위로
+  const a = anchor.getBoundingClientRect();
+  const p = imagePop.getBoundingClientRect();
+  const gap = 10;
+  let left = a.right + gap;
+  if (left + p.width > innerWidth - 8) left = Math.max(8, a.left - gap - p.width);
+  const top = Math.min(Math.max(8, a.top + a.height / 2 - p.height / 2), innerHeight - p.height - 8);
+  imagePop.style.left = `${Math.round(left)}px`;
+  imagePop.style.top = `${Math.round(top)}px`;
+}
+
+function hideImagePop() {
+  imagePop.hidden = true;
+}
+window.addEventListener("scroll", hideImagePop, true);
 
 function firstBadge(item) {
   // 줄마다 대표 배지 하나 + 회색 ⓘ. 누르면 구하는 법 팝업 전부 (사용자 2026-12-01: 마우스만 올려도 떠서 거슬림 → 홈 카드처럼 누르기)
@@ -398,6 +435,7 @@ function treeGuides(r) {
 
 function renderTree() {
   hideRoutePop();
+  hideImagePop(); // 목록을 새로 그리면 마우스가 있던 사진이 사라져 '떼기'가 안 옴 → 직접 닫음
   const rows = treeRows(builder.build);
   $("bTree").replaceChildren(el("h3", "b-h", t("build.slots")), ...rows.map((r) => {
     const row = el("div", "b-row" + (r.path === builder.selPath ? " sel" : "") + (r.partId ? "" : " empty")
@@ -418,7 +456,8 @@ function renderTree() {
     }
     row.append(lockButton(r));
     if (builder.locks.has(r.path)) row.classList.add("locked");
-    const pick = () => { builder.selPath = r.path; builder.pickSearch = ""; renderTree(); renderPick(); };
+    // 자리를 누르면 부품 고르기 목록에서 지금 끼운 부품을 가운데로 (사용자 2026-12-01)
+    const pick = () => { builder.selPath = r.path; builder.pickSearch = ""; builder.centerCurrent = true; renderTree(); renderPick(); };
     row.onclick = pick;
     row.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(); } };
     return row;
@@ -472,6 +511,7 @@ function lockedSlots() {
 }
 
 function renderPick() {
+  hideImagePop();
   const box = $("bPick");
   const row = treeRows(builder.build).find((r) => r.path === builder.selPath);
   if (!row) {
@@ -490,7 +530,7 @@ function renderPick() {
   // 검색: 입력 칸은 그대로 두고 목록만 다시 그림 (한글 조합 중에 칸이 바뀌면 글자가 끊김)
   search.oninput = () => { builder.pickSearch = search.value; fillPickList(list, row, current, now); };
   const sort = el("select");
-  for (const [value, key] of [["buy", "home.sortBuy"], ["price", "price.sortCheap"], ["fav", "build.sortFav"], ["name", "home.sortName"], ["ergoDesc", "home.sortErgoDesc"],
+  for (const [value, key] of [["buy", "home.sortBuy"], ["price", "price.sortCheap"], ["name", "home.sortName"], ["ergoDesc", "home.sortErgoDesc"],
     ["ergoAsc", "home.sortErgoAsc"], ["recoilDesc", "home.sortRecoilDesc"], ["recoilAsc", "home.sortRecoilAsc"]]) {
     const opt = el("option", "", t(key));
     opt.value = value;
@@ -537,18 +577,22 @@ function fillPickList(list, row, current, now) {
     buy: (a, b) => BUY_ORDER[a.part.buy] - BUY_ORDER[b.part.buy] || b.after.ergo - a.after.ergo || byName(a, b),
     // 싼 순: 가격을 모르는 부품(지금 못 삼·교환만)은 뒤로
     price: (a, b) => (a.part.price ? a.part.price.price : Infinity) - (b.part.price ? b.part.price.price : Infinity) || byName(a, b),
-    fav: (a, b) => favs.has(b.part.id) - favs.has(a.part.id) || BUY_ORDER[a.part.buy] - BUY_ORDER[b.part.buy] || byName(a, b),
     name: byName,
     ergoDesc: (a, b) => b.after.ergo - a.after.ergo || byName(a, b),
     ergoAsc: (a, b) => a.after.ergo - b.after.ergo || byName(a, b),
     recoilDesc: (a, b) => b.after.recoilV - a.after.recoilV || byName(a, b),
     recoilAsc: (a, b) => a.after.recoilV - b.after.recoilV || byName(a, b),
   };
-  options.sort(sorters[builder.pickSort]);
+  // 즐겨찾기한 부품은 어떤 정렬이든 맨 위 (사용자 2026-12-01), 그 안에서 고른 정렬대로
+  const sorter = sorters[builder.pickSort] || sorters.buy;
+  options.sort((a, b) => favs.has(b.part.id) - favs.has(a.part.id) || sorter(a, b));
   const rows = [];
   if (!row.slot.required) {
-    const remove = el("div", "b-opt remove" + (current ? "" : " cur"));
-    remove.append(el("span", "b-opt-name", t("parts.remove")));
+    // 빼기: 다른 줄과 달리 버튼으로 보이게 (사용자 2026-12-01: 버튼처럼 안 보임) — 빨간 테두리 + ✕, 이미 비었으면 회색 '비어 있음'
+    const remove = el("button", "b-remove" + (current ? "" : " empty"));
+    remove.type = "button";
+    remove.append(xIcon(), el("span", "", t(current ? "parts.remove" : "parts.removed")));
+    remove.disabled = !current;
     remove.onclick = () => choose(row.path, null);
     rows.push(remove);
   }
@@ -556,6 +600,11 @@ function fillPickList(list, row, current, now) {
   if (!options.length) rows.push(el("p", "note", t("home.empty")));
   hideRoutePop();
   list.replaceChildren(...rows);
+  if (builder.centerCurrent) {
+    builder.centerCurrent = false;
+    const cur = list.querySelector(".b-opt.cur:not(.remove)");
+    if (cur) list.scrollTop = Math.max(0, cur.offsetTop - (list.clientHeight - cur.offsetHeight) / 2); // .b-list 기준 위치
+  }
 }
 
 function optionRow(row, o, now, current) {

@@ -322,8 +322,14 @@ main { flex: 1; overflow: auto; padding: 12px 16px; }
 .b-req { color: #ff8f8f; }
 .b-icon { width: 34px; height: 34px; flex: none; background: var(--bg); border: 1px solid var(--line); border-radius: 4px;
           display: flex; align-items: center; justify-content: center; overflow: hidden; }
-.b-icon.big { width: 42px; height: 42px; }
+.b-icon.big { width: 54px; height: 54px; }  /* 부품 고르기 사진 (사용자 2026-12-01: 조금 크게) */
 .b-icon img { max-width: 100%; max-height: 100%; }
+/* 부품 사진 크게 보기 (마우스를 올렸을 때) */
+.img-pop { position: fixed; z-index: 40; width: 280px; padding: 10px; background: var(--card); border: 2px solid var(--line-strong);
+           border-top: 3px solid var(--mint); border-radius: 10px; box-shadow: 0 12px 40px rgba(0,0,0,.6); pointer-events: none; }
+.img-pop[hidden] { display: none; }
+.img-pop img { display: block; width: 100%; height: 220px; object-fit: contain; background: var(--bg); border-radius: 6px; }
+.img-pop-name { margin-top: 6px; font-size: 13px; font-weight: 700; text-align: center; }
 .b-name { flex: 1; min-width: 0; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .b-name.muted { color: var(--muted); font-style: italic; }
 .b-badge { display: flex; gap: 3px; flex: none; max-width: 45%; }
@@ -338,18 +344,24 @@ main { flex: 1; overflow: auto; padding: 12px 16px; }
 .b-pick-head { display: flex; flex-direction: column; gap: 8px; padding-bottom: 8px; border-bottom: 2px solid var(--line-strong); }
 .b-pick-tools { display: flex; gap: 10px; align-items: center; color: var(--muted); font-size: 12px; }
 .b-pick-tools .check { display: flex; gap: 4px; align-items: center; }
-.b-list { overflow: auto; margin-top: 8px; display: flex; flex-direction: column; gap: 6px; }
+.b-list { position: relative; overflow: auto; margin-top: 8px; display: flex; flex-direction: column; gap: 6px; }
 /* 부품 줄: 칸 너비·줄 높이 고정 (사용자 2026-12-01: 들쭉날쭉하지 않게)
    [별 28] [사진 42] [이름 / 수치 / 미리 보기(또는 같이 못 씀) / 구하는 법 배지: 남는 폭]. 960 화면에서 고르기 칸이 좁아서 배지를 맨 아래 줄로.
    글자는 모두 한 줄, 넘치면 … (전체는 마우스: 이름 = title, 배지 = 팝업)
    고른 줄 테두리는 안쪽 그림자로 (테두리 두께가 바뀌면 줄 크기가 흔들림) */
-.b-opt { display: grid; grid-template-columns: 28px 42px minmax(0, 1fr); column-gap: 8px; align-items: center;
+.b-opt { display: grid; grid-template-columns: 26px 54px minmax(0, 1fr); column-gap: 7px; align-items: center;
          box-sizing: border-box; height: 88px; flex: none; padding: 0 8px; border: 1px solid var(--line-strong); border-radius: 8px;
          background: var(--tile); cursor: pointer; }
 .b-opt:hover { border-color: var(--mint); }
 .b-opt.cur { background: var(--mint-bg); border-color: var(--mint); box-shadow: inset 0 0 0 1px var(--mint); }
 .b-opt.off { opacity: .45; cursor: not-allowed; }
-.b-opt.remove { display: flex; justify-content: center; height: 40px; }
+/* 빼기 버튼 (부품 고르기 맨 위): 빨간 테두리 + ✕, 마우스를 올리면 빨간 바탕. 이미 비었으면 회색 */
+.b-remove { flex: none; display: flex; align-items: center; justify-content: center; gap: 6px; height: 38px; padding: 0 12px;
+            border: 2px solid #c25555; border-radius: 8px; background: rgba(240, 123, 123, .08); color: #ffb4b4;
+            font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.b-remove svg { display: block; }
+.b-remove:hover:not(:disabled) { background: rgba(240, 123, 123, .22); border-color: #e05a5a; color: #fff; }
+.b-remove.empty { border: 2px dashed var(--line-strong); background: none; color: var(--muted); font-weight: 400; cursor: default; }
 .b-opt > .star.inline { justify-self: center; }
 .b-opt-info { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .b-opt-info > span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

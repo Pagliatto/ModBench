@@ -29,11 +29,12 @@
   "parts": {
     "pickHint": "왼쪽에서 부품 자리를 누르세요",
     "pickTitle": "{slot} 고르기 ({n})",
-    "remove": "빼기",
+    "remove": "이 자리 비우기",
     "detail": "에르고 {ergo} · 반동 {recoil} · {weight}",
     "conflict": "같이 못 씀: {name}",
     "pvErgo": "에르고",
-    "pvRecoilV": "수직 반동"
+    "pvRecoilV": "수직 반동",
+    "removed": "비어 있음"
   },
   "buy": {
     "flea": "플리마켓",
@@ -111,7 +112,6 @@
     "requiredNote": "* 꼭 있어야 하는 자리. 줄을 누르면 오른쪽에서 부품을 골라요.",
     "pickSearch": "부품 이름 검색",
     "rpm": "{n}발/분",
-    "sortFav": "즐겨찾기 먼저",
     "onlyFav": "즐겨찾기만",
     "missingRequired": "⚠ 꼭 있어야 하는 자리 {n}곳이 비어 있어요. 게임에서는 이 상태로 총을 쓸 수 없어요.",
     "clickToRemove": "끼워져 있음 · 한 번 더 누르면 빼요"
