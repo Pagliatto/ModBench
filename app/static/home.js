@@ -34,6 +34,7 @@ async function loadHome() {
     showData(state.data.data);
     renderAll();
   } catch (error) {
+    hideRoutePop();
     state.data = null;
     $("grid").replaceChildren(el("p", "note error", error.message));
     if (error.json && error.json.data) showData(error.json.data);
@@ -61,71 +62,121 @@ function questName(id) {
   return state.data.names.quests[id] || id;
 }
 
-function costText(cost) {
-  // 소수 개수(동전 등)는 둘째 자리까지
-  return cost.map((c) => `${itemName(c.item)} ×${Math.round(c.count * 100) / 100}`).join(", ");
-}
-
-// 구하는 법 하나 → 배지 글자·색·마우스 설명 (색: 초록 상인 / 노랑 플리마켓 / 파랑 교환 / 빨강 조건 필요 / 회색 제작·퀘스트·인레이드)
+// 구하는 법 하나 → 배지 글자·색·팝업 내용 (색: 초록 상인 / 노랑 플리마켓 / 파랑 교환 / 빨강 조건 필요 / 회색 제작·퀘스트·인레이드)
 function describeRoute(r) {
-  const tips = [];
-  if (r.item) tips.push(t("buy.gets", { item: itemName(r.item) }));
-  if (r.cost && r.cost.length) tips.push(t("buy.cost", { items: costText(r.cost) }));
+  const d = { gets: r.item ? itemName(r.item) : null, cost: (r.cost || []).map((c) => ({ name: itemName(c.item), count: Math.round(c.count * 100) / 100 })), notes: [] };
   const trader = traderName(r.trader);
-  let text, cls;
   if (r.kind === "trader") {
-    cls = r.ready ? "b-t" : "b-x";
-    text = t(r.ready ? "buy.trader" : "buy.needTrader", { trader, level: r.level });
+    d.cls = r.ready ? "b-t" : "b-x";
+    d.text = t(r.ready ? "buy.trader" : "buy.needTrader", { trader, level: r.level });
   } else if (r.kind === "barter") {
-    cls = r.ready ? "b-b" : "b-x";
-    text = t(r.ready ? "buy.barter" : "buy.needBarter", { trader, level: r.level });
+    d.cls = r.ready ? "b-b" : "b-x";
+    d.text = t(r.ready ? "buy.barter" : "buy.needBarter", { trader, level: r.level });
   } else if (r.kind === "flea") {
-    cls = r.ready ? "b-f" : "b-x";
-    text = r.ready ? t("buy.flea") : t("buy.fleaLevel", { level: r.level });
+    d.cls = r.ready ? "b-f" : "b-x";
+    d.text = r.ready ? t("buy.flea") : t("buy.fleaLevel", { level: r.level });
   } else if (r.kind === "craft") {
-    cls = "b-n";
-    text = t("buy.craft", { station: state.data.names.stations[r.station] || r.station, level: r.level });
+    d.cls = "b-n";
+    d.text = t("buy.craft", { station: state.data.names.stations[r.station] || r.station, level: r.level });
   } else if (r.kind === "quest") {
-    cls = "b-n";
-    text = t("buy.questReward", { quest: questName(r.task) });
-    if (r.trader) tips.unshift(t("buy.questTrader", { trader }));
+    d.cls = "b-n";
+    d.text = t("buy.questReward", { quest: questName(r.task) });
+    if (r.trader) d.notes.push(t("buy.questTrader", { trader }));
   } else {
-    cls = "b-n";
+    d.cls = "b-n";
     const raid = state.data.names.raid;
-    text = t("buy.raid", { where: (r.who ? raid[r.who] || r.who : raid[r.map + " Name"] || r.map) });
-    tips.push(t("buy.wikiSource"));
+    d.text = t("buy.raid", { where: (r.who ? raid[r.who] || r.who : raid[r.map + " Name"] || r.map) });
+    d.notes.push(t("buy.wikiSource"));
   }
-  if (r.quest) text += " · " + t("buy.needQuest", { quest: questName(r.quest) });
-  return { text, cls, tips };
+  if (r.quest) d.text += " · " + t("buy.needQuest", { quest: questName(r.quest) });
+  return d;
 }
 
-function badge(cls, text, tips) {
-  const b = el("span", "badge " + cls, text);
-  b.title = [text, ...tips].join("\n");
-  return b;
-}
-
-// 카드 아래 구하는 법 배지: 앞에서 MAX_BADGES 개 + 나머지는 "+N" (마우스를 올리면 전부)
-function routeBadges(routes) {
+// 카드 아래 구하는 법 배지: 앞에서 MAX_BADGES 개 + 나머지는 "+N". 배지 줄에 마우스를 올리면 팝업 카드로 전부
+function routeBadges(gun) {
   const box = el("div", "badges");
+  const routes = gun.routes;
   if (!routes.length) {
-    const key = state.data.bartersMissing ? "buy.noSale" : "buy.cannot";
-    box.append(badge("b-x", t(key), [t(state.data.bartersMissing ? "buy.barterUnknown" : "buy.cannotHint")]));
-    return box;
+    box.append(el("span", "badge b-x", t(state.data.bartersMissing ? "buy.noSale" : "buy.cannot")));
+  } else {
+    const shown = routes.length > MAX_BADGES ? routes.slice(0, MAX_BADGES - 1) : routes;
+    for (const r of shown) {
+      const d = describeRoute(r);
+      box.append(el("span", "badge " + d.cls, d.text));
+    }
+    if (routes.length > shown.length) box.append(el("span", "badge b-more", t("buy.more", { n: routes.length - shown.length })));
   }
-  const shown = routes.length > MAX_BADGES ? routes.slice(0, MAX_BADGES - 1) : routes;
-  for (const r of shown) {
-    const d = describeRoute(r);
-    box.append(badge(d.cls, d.text, d.tips));
-  }
-  const rest = routes.slice(shown.length);
-  if (rest.length) {
-    const lines = rest.flatMap((r) => { const d = describeRoute(r); return ["• " + d.text, ...d.tips.map((x) => "   " + x)]; });
-    const more = el("span", "badge b-more", t("buy.more", { n: rest.length }));
-    more.title = lines.join("\n");
-    box.append(more);
-  }
+  box.onmouseenter = () => showRoutePop(gun, box);
+  box.onmouseleave = () => hideRoutePopSoon();
   return box;
+}
+
+// ---------- 구하는 법 팝업 카드 ----------
+
+const routePop = el("div", "route-pop");
+routePop.hidden = true;
+document.body.append(routePop);
+// 배지에서 팝업으로 마우스를 옮기는 동안은 닫지 않음 (긴 목록은 팝업 안에서 스크롤)
+let routePopTimer = null;
+routePop.onmouseenter = () => clearTimeout(routePopTimer);
+routePop.onmouseleave = () => hideRoutePopSoon();
+
+function popSection(title, routes) {
+  const sec = el("section", "rp-sec");
+  sec.append(el("h4", "", title));
+  for (const r of routes) {
+    const d = describeRoute(r);
+    const row = el("div", "rp-row");
+    row.append(el("span", "badge " + d.cls, d.text));
+    if (d.gets) row.append(popLine(t("buy.getsLabel"), [d.gets]));
+    if (d.cost.length) row.append(popLine(t("buy.costLabel"), d.cost.map((c) => `${c.name} ×${c.count}`)));
+    for (const n of d.notes) row.append(el("div", "rp-note", n));
+    sec.append(row);
+  }
+  return sec;
+}
+
+function popLine(label, values) {
+  const line = el("div", "rp-line");
+  const list = el("ul");
+  for (const v of values) list.append(el("li", "", v));
+  line.append(el("span", "rp-label", label), list);
+  return line;
+}
+
+function showRoutePop(gun, anchor) {
+  clearTimeout(routePopTimer);
+  routePop.scrollTop = 0;
+  const groups = [
+    ["buy.groupNow", gun.routes.filter((r) => r.ready === true)],
+    ["buy.groupLocked", gun.routes.filter((r) => r.ready === false)],
+    ["buy.groupOther", gun.routes.filter((r) => r.ready == null)],
+  ].filter(([, list]) => list.length);
+  routePop.replaceChildren(el("div", "rp-title", gun.name));
+  if (!groups.length) {
+    routePop.append(el("p", "rp-note", t(state.data.bartersMissing ? "buy.barterUnknown" : "buy.cannotHint")));
+  }
+  for (const [key, list] of groups) routePop.append(popSection(t(key), list));
+  routePop.hidden = false;
+  // 배지 줄 바로 아래에, 화면 밖으로 나가면 위로·안쪽으로
+  const a = anchor.getBoundingClientRect();
+  const p = routePop.getBoundingClientRect();
+  const gap = 6;
+  let top = a.bottom + gap;
+  if (top + p.height > innerHeight - 8) top = Math.max(8, a.top - gap - p.height);
+  const left = Math.min(Math.max(8, a.left), innerWidth - p.width - 8);
+  routePop.style.top = `${Math.round(top)}px`;
+  routePop.style.left = `${Math.round(left)}px`;
+}
+
+function hideRoutePop() {
+  clearTimeout(routePopTimer);
+  routePop.hidden = true;
+}
+
+function hideRoutePopSoon() {
+  clearTimeout(routePopTimer);
+  routePopTimer = setTimeout(hideRoutePop, 200);
 }
 
 function gunImage(gun, cls) {
@@ -212,6 +263,7 @@ function visibleGuns() {
 }
 
 function renderGrid() {
+  hideRoutePop(); // 목록을 새로 그리면 옛 카드의 팝업은 닫음
   const guns = visibleGuns();
   $("count").textContent = t("home.count", { n: guns.length });
   if (!guns.length) {
@@ -230,7 +282,7 @@ function renderGrid() {
     const stats = el("div", "stats", t("home.stats", {
       ergo: gun.ergo ?? "-", recoilV: gun.recoilV ?? "-", recoilH: gun.recoilH ?? "-",
     }));
-    card.append(gunImage(gun, "pic"), starButton(gun, favorites.has(gun.id)), el("div", "name", gun.name), stats, routeBadges(gun.routes));
+    card.append(gunImage(gun, "pic"), starButton(gun, favorites.has(gun.id)), el("div", "name", gun.name), stats, routeBadges(gun));
     card.onclick = () => openGun(gun.id);
     return card;
   }));
@@ -361,6 +413,7 @@ function openGun(id) {
 }
 
 function route() {
+  hideRoutePop();
   const match = /^#gun\/([\w-]+)$/.exec(location.hash);
   const gun = match && state.data && state.data.guns.find((g) => g.id === match[1]);
   $("home").hidden = Boolean(gun);
@@ -418,11 +471,13 @@ $("sort").onchange = (e) => { state.sort = e.target.value; if (state.data) rende
 $("onlyBuyable").onchange = (e) => { state.onlyBuyable = e.target.checked; if (state.data) renderGrid(); };
 $("levelsBtn").onclick = () => toggleLevels();
 document.addEventListener("click", (e) => { if (!e.target.closest(".levels")) toggleLevels(false); });
-document.addEventListener("keydown", (e) => { if (e.key === "Escape") toggleLevels(false); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") { toggleLevels(false); hideRoutePop(); } });
 $("brand").onclick = (e) => { e.preventDefault(); location.hash = ""; };
 $("backBtn").onclick = () => { location.hash = ""; };
 $("refreshBtn").onclick = refreshData;
 window.addEventListener("hashchange", route);
+// 목록이 움직이면 팝업이 카드에서 떨어지므로 닫음 (팝업 안 스크롤은 제외)
+window.addEventListener("scroll", (e) => { if (!routePop.contains(e.target)) hideRoutePop(); }, true);
 
 loadHome().then(route);
 setInterval(pollData, 5000); // 데이터가 뒤에서 새로 받아지면 목록을 다시 받음
