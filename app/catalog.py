@@ -510,6 +510,8 @@ def gun_detail(gun_id: str, lang: str | None = None) -> dict | None:
                 "name": names(part.get("name", "")),
                 "shortName": names(part.get("shortName", "")),
                 "icon": part.get("iconLink") or part.get("gridImageLink"),
+                # 마우스를 올렸을 때 크게 보여 줄 사진 (사용자 2026-12-01). 512px 사진 → 없으면 격자 사진
+                "image": part.get("image512pxLink") or part.get("gridImageLink") or part.get("iconLink"),
                 # 원래 값 그대로 (더한 뒤 화면에서 반올림: 먼저 반올림하면 합계가 틀림, 예 0.064kg)
                 "ergo": _num(part.get("ergonomicsModifier")),
                 "recoil": _num(part.get("recoilModifier")),  # % 숫자 (예 -5 = -5%)
