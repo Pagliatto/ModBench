@@ -17,8 +17,8 @@
   },
   "stats": {
     "ergo": "Ergonomics",
-    "recoilV": "Vertical recoil",
-    "recoilH": "Horizontal recoil",
+    "recoilV": "Vert. recoil",
+    "recoilH": "Horiz. recoil",
     "weight": "Weight kg",
     "sameAsBase": "Same as default"
   },

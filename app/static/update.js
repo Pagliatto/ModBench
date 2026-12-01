@@ -130,5 +130,6 @@ function drawUpdateSettings() {
   });
   actions.append(check);
   if (s && s.available && !busy(s)) actions.append(s.can_apply ? updateButton(t("update.apply"), startUpdate, "primary") : updateLink(t("update.download"), s.page, "primary"));
+  actions.append(updateLink(t("settings.releases"), RELEASES_URL));
   box.replaceChildren(line, actions);
 }

@@ -269,7 +269,7 @@ function renderAboutTab() {
   const version = setSection(t("settings.versionTitle"), "");
   const line = el("p", "set-version", "v" + aboutInfo.version);
   if (aboutInfo.version.includes("-dev")) line.append(el("span", "dev", t("settings.devBuild")));
-  version.append(line, el("div", "update-box"), linkButton(RELEASES_URL, t("settings.releases")));
+  version.append(line, el("div", "update-box")); // [최신 버전 확인]·[배포 페이지] 한 줄 (update.js drawUpdateSettings)
 
   // 문제 신고: 알림함과 같은 버튼 (신고 내용·링크는 alerts.js)
   const report = setSection(t("settings.reportTitle"), t("settings.reportHelp"));
