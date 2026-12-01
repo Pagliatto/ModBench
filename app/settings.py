@@ -196,9 +196,16 @@ def _read_unlocked() -> dict:
 
 
 def _keep_broken(raw: bytes) -> None:
-    """망가진 설정 파일을 원본 바이트 그대로 옆에 보관. 보관을 못 하면 덮어쓰지 않게 멈춤"""
+    """망가진 설정 파일을 원본 바이트 그대로 옆에 보관. 보관을 못 하면 덮어쓰지 않게 멈춤.
+    같은 내용을 이미 보관했으면 또 만들지 않음 (설정은 몇 초마다 읽혀서, 안 그러면 보관본이 끝없이 쌓였음 2026-12-02)"""
     target = SETTINGS_FILE.with_name(f"settings.broken-{time.strftime('%Y%m%d-%H%M%S')}.json")
     try:
+        for old in SETTINGS_FILE.parent.glob("settings.broken-*.json"):
+            try:
+                if old.stat().st_size == len(raw) and old.read_bytes() == raw:
+                    return
+            except OSError:
+                continue
         if not target.exists():
             target.write_bytes(raw)
     except OSError as error:

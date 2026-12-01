@@ -500,5 +500,9 @@ window.addEventListener("hashchange", route);
 // 목록이 움직이면 팝업이 카드에서 떨어지므로 닫음 (팝업 안 스크롤은 제외)
 window.addEventListener("scroll", (e) => { if (!routePop.contains(e.target)) hideRoutePop(); }, true);
 
-loadHome().then(route);
-setInterval(pollData, 5000); // 데이터가 뒤에서 새로 받아지면 목록을 다시 받음
+// 시작은 화면 파일(settings.js 등 뒤에 읽히는 것)이 모두 읽힌 뒤에: 서버 답이 빠르면(오프라인 첫 실행 등)
+// 아직 안 읽힌 파일의 함수(renderProgressChip 등)를 불러 오류가 났음 (2026-12-02 exe 시험 ERR-js-home-43)
+document.addEventListener("DOMContentLoaded", () => {
+  loadHome().then(route);
+  setInterval(pollData, 5000); // 데이터가 뒤에서 새로 받아지면 목록을 다시 받음
+});

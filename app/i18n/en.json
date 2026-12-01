@@ -304,5 +304,9 @@
     "help": "Tell us your {mode} character's levels. They decide which parts you can buy right now. Match them to the trader screens in the game.",
     "later": "Changes save right away. You can change them any time in Settings (gear) → My progress.",
     "start": "Start"
+  },
+  "start": {
+    "noWriteTitle": "ModBench can't start",
+    "noWrite": "ModBench can't save its records (settings, builds) in this folder:\n{folder}\n\nThis happens in protected places such as Program Files, or when running from inside the zip. Move the ModBench folder to your Desktop or Documents and run it again."
   }
 }
