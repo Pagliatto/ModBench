@@ -1,6 +1,6 @@
 """우리가 직접 적는 게임 사실 (data/corrections.json, 공식 위키 출처·확인 날짜와 함께).
 
-dev 에 없거나 dev 와 다른 것만: 끝난 이벤트 교환 빼기, 인레이드에서 구하는 곳(보스·맵).
+dev 에 없거나 dev 와 다른 것만: 끝난 이벤트 교환 빼기, 인레이드에서 구하는 곳(보스·맵), 기본 조립에 빠진 부품.
 파일이 망가져도 프로그램은 켜지고 보정만 빠진다 (dev 데이터만으로 동작).
 """
 
@@ -40,6 +40,11 @@ def raid_sources() -> dict:
         if isinstance(e.get("item"), str) and (isinstance(e.get("who"), str) or isinstance(e.get("map"), str)):
             out.setdefault(e["item"], []).append({k: e[k] for k in ("who", "map", "wiki") if isinstance(e.get(k), str)})
     return out
+
+
+def preset_parts(gun_id: str) -> list:
+    """dev 기본 조립에 빠진 부품 id 목록 (위키 정보 상자의 기본 부품, 예 RPK-16 기본 탄창)"""
+    return [e["add"] for e in _entries("presetParts") if e.get("item") == gun_id and isinstance(e.get("add"), str)]
 
 
 def excluded_barter(barter: dict) -> bool:

@@ -99,5 +99,17 @@
         "who": "blackDivision"
       }
     ]
+  },
+  "presetParts": {
+    "_rule": "dev 기본 조립(기본 프리셋)에 빠진 부품. item = 총 id, add = 넣을 부품 id. 위키 총 문서 정보 상자의 기본 부품(def mag 등). 그 자리가 이미 차 있으면 넣지 않음",
+    "items": [
+      {
+        "item": "5beed0f50db834001c062b12",
+        "add": "5bed625c0db834001c062946",
+        "wiki": "https://escapefromtarkov.fandom.com/wiki/RPK-16_5.45x39_light_machine_gun",
+        "checked": "2026-12-02",
+        "note": "RPK-16: 위키 def mag = 95발 드럼. 넣으면 위키 기본값(에르고 45.8, 3.697kg)과 같음. dev 기본 조립 164개 중 탄창이 빠진 것은 이것 하나"
+      }
+    ]
   }
 }

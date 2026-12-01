@@ -5,6 +5,7 @@
 """
 
 import json
+import math
 import threading
 import time
 
@@ -374,9 +375,7 @@ def guns(lang: str | None = None) -> dict:
             "nameEn": names.en.get(item.get("name", ""), ""),
             "shortName": names(item.get("shortName", "")),
             "type": cat,
-            "ergo": _round(stats.get("ergonomics")),
-            "recoilV": _round(stats.get("recoilVertical")),
-            "recoilH": _round(stats.get("recoilHorizontal")),
+            **_card_stats(item, preset, items),
             "image": preset.get("image512pxLink") or preset.get("gridImageLink") or item.get("gridImageLink"),
             "routes": routes,
             "buy": summary(routes),
@@ -470,6 +469,55 @@ def _list(value) -> list:
     return [v for v in value if isinstance(v, str)] if isinstance(value, list) else []
 
 
+def _preset_contents(gun_id: str, preset: dict) -> list:
+    """기본 프리셋에 든 부품 id (같은 부품이 여러 개면 그 수만큼, 총몸 빼고)"""
+    out = []
+    for c in preset.get("containsItems") or ():
+        iid = c.get("item", {}).get("id") if isinstance(c.get("item"), dict) else c.get("item")
+        count = c.get("count", 1)
+        count = count if isinstance(count, int) and not isinstance(count, bool) and 1 <= count <= 10 else 1
+        if isinstance(iid, str) and iid != gun_id:
+            out += [iid] * count
+    return out
+
+
+def _preset_additions(gun: dict, contents: list, items: dict) -> list:
+    """보정으로 기본 조립에 더할 부품 중 **실제로 끼워지는 것만** (조립 화면과 카드가 같은 기준을 씀, 검수 22):
+    총몸이나 프리셋 부품의 자리 중 그 부품을 받는 자리가 있고, 그 자리가 프리셋 부품으로 아직 비어 있을 때만. 같은 부품은 한 번"""
+    holders = [gun] + [items[i] for i in dict.fromkeys(contents) if i in items]
+    out = []
+    for add in dict.fromkeys(corrections.preset_parts(gun["id"])):
+        if add not in items or add in contents:
+            continue
+        for holder in holders:
+            slot = next((s for s in ((holder.get("properties") or {}).get("slots") or ())
+                         if isinstance(s, dict) and add in (((s.get("filters") or {}).get("allowedItems")) or ())), None)
+            if slot is not None:
+                taken = set(((slot.get("filters") or {}).get("allowedItems")) or ()) & set(contents + out)
+                if not taken:
+                    out.append(add)
+                break
+    return out
+
+
+def _card_stats(gun: dict, preset: dict, items: dict) -> dict:
+    """총 목록 카드의 에르고·반동 = dev 기본 프리셋 값. 보정으로 기본 조립에 부품을 더한 총(예 RPK-16 탄창)만
+    조립 화면과 같은 식으로 다시 계산 (조립 화면 첫 수치와 카드가 같게)"""
+    stats = preset.get("properties") or {}
+    contents = _preset_contents(gun["id"], preset)
+    added = _preset_additions(gun, contents, items)
+    if not added:
+        return {"ergo": _round(stats.get("ergonomics")), "recoilV": _round(stats.get("recoilVertical")),
+                "recoilH": _round(stats.get("recoilHorizontal"))}
+    gp = gun.get("properties") or {}
+    parts = contents + added
+    ergo = _num(gp.get("ergonomics")) + sum(_num((items.get(i) or {}).get("ergonomicsModifier")) for i in parts)
+    recoil = sum(_num((items.get(i) or {}).get("recoilModifier")) for i in parts)
+    half_up = lambda x: math.floor(x + 0.5)  # 화면(builder.js)의 Math.round 와 같게
+    return {"ergo": _round(ergo), "recoilV": half_up(_num(gp.get("recoilVertical")) * (1 + recoil / 100)),
+            "recoilH": half_up(_num(gp.get("recoilHorizontal")) * (1 + recoil / 100))}
+
+
 def _num(value, default=0):
     return value if isinstance(value, (int, float)) and not isinstance(value, bool) else default
 
@@ -532,14 +580,10 @@ def gun_detail(gun_id: str, lang: str | None = None) -> dict | None:
                     seen.add(iid)
                     queue.append(iid)
 
-    default = []
-    for c in preset.get("containsItems") or ():
-        iid = c.get("item", {}).get("id") if isinstance(c.get("item"), dict) else c.get("item")
-        if isinstance(iid, str) and iid != gun_id:
-            # 같은 부품이 여러 개면 그 수만큼 (예: MPX 레일 덮개 2개, T-5000M 3개). 하나만 넣으면 무게 등이 모자람 (2026-12-01 확인)
-            count = c.get("count", 1)
-            count = count if isinstance(count, int) and not isinstance(count, bool) and 1 <= count <= 10 else 1
-            default += [iid] * count
+    # 같은 부품이 여러 개면 그 수만큼 (예: MPX 레일 덮개 2개, T-5000M 3개). 하나만 넣으면 무게 등이 모자람 (2026-12-01 확인)
+    default = _preset_contents(gun_id, preset)
+    # dev 기본 조립에 빠진 부품 (보정 파일, 예 RPK-16 기본 탄창): 받는 자리가 비어 있을 때만, 맨 뒤에 (카드와 같은 기준)
+    default += [iid for iid in _preset_additions(gun, default, items) if iid in parts]
     gp = gun.get("properties") or {}
     stats = preset.get("properties") or {}
     return {
