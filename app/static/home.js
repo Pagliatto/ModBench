@@ -2,7 +2,8 @@
 // 화면 글자는 모두 t("…") 사전으로. 아이템·상인·퀘스트 이름은 서버가 dev 이름 그대로 보내 줌
 
 const $ = (id) => document.getElementById(id);
-const BUY_ORDER = { trader: 0, flea: 1, locked: 2, none: 3 };
+const BUY_ORDER = { trader: 0, flea: 1, barter: 2, locked: 3, none: 4 };
+const NOW_STATES = ["trader", "flea", "barter"]; // 지금 구할 수 있는 상태 (구매 가능만 거르기)
 
 const state = {
   data: null,        // /api/home 응답
@@ -53,17 +54,46 @@ function traderName(id) {
 }
 
 // 살 수 있나 배지: 바탕색 = 상태 (초록 상인에게 지금 / 노랑 플리마켓 / 빨강 아직 안 됨 + 가장 쉬운 조건)
+function itemName(id) {
+  return state.data.itemNames[id] || id;
+}
+
+function costText(cost) {
+  // 소수 개수(동전 등)는 둘째 자리까지
+  return cost.map((c) => `${itemName(c.item)} ×${Math.round(c.count * 100) / 100}`).join(", ");
+}
+
+// 마우스를 올리면 보이는 설명: 무엇을 받는지 · 교환이면 무엇을 내는지
+function detailLines(s) {
+  const lines = [];
+  if (s.item) lines.push(t("buy.gets", { item: itemName(s.item) }));
+  if (s.cost && s.cost.length) lines.push(t("buy.cost", { items: costText(s.cost) }));
+  return lines;
+}
+
 function buyBadge(buy) {
   const badge = el("span", "badge");
+  const tips = [];
   if (buy.state === "trader") {
     badge.classList.add("b-t");
     badge.append(t("buy.trader", { trader: traderName(buy.trader), level: buy.level }));
+    tips.push(...detailLines(buy));
   } else if (buy.state === "flea") {
     badge.classList.add("b-f");
     badge.append(t("buy.flea"));
+  } else if (buy.state === "barter") {
+    badge.classList.add("b-b");
+    badge.append(t("buy.barter", { trader: traderName(buy.trader), level: buy.level }));
+    tips.push(...detailLines(buy));
   } else if (buy.state === "none") {
     badge.classList.add("b-x");
-    badge.append(t("buy.cannot"));
+    if (state.data.bartersMissing) { // 교환 정보가 아직 없으면 '교환 없음' 이라고 단정하지 않음
+      badge.append(t("buy.noSale"));
+      tips.push(t("buy.barterUnknown"));
+    } else {
+      badge.append(t("buy.cannot"));
+      tips.push(t("buy.cannotHint"));
+    }
   } else {
     badge.classList.add("b-x");
     buy.needs.forEach((need, i) => {
@@ -72,11 +102,13 @@ function buyBadge(buy) {
         badge.append(t("buy.fleaLevel", { level: need.level }));
         return;
       }
-      badge.append(t("buy.needTrader", { trader: traderName(need.trader), level: need.level }));
+      const key = need.kind === "barter" ? "buy.needBarter" : "buy.needTrader";
+      badge.append(t(key, { trader: traderName(need.trader), level: need.level }));
       if (need.quest) badge.append(" · " + t("buy.needQuest", { quest: state.data.quests[need.quest] || need.quest }));
+      tips.push(...detailLines(need));
     });
   }
-  badge.title = badge.textContent;
+  badge.title = [badge.textContent, ...tips].join("\n");
   return badge;
 }
 
@@ -145,7 +177,7 @@ function visibleGuns() {
   const favorites = favoriteSet();
   const list = state.data.guns.filter((gun) => {
     if (state.type === "fav" ? !favorites.has(gun.id) : state.type !== "all" && gun.type !== state.type) return false;
-    if (state.onlyBuyable && !(gun.buy.state === "trader" || gun.buy.state === "flea")) return false;
+    if (state.onlyBuyable && !NOW_STATES.includes(gun.buy.state)) return false;
     const hay = `${gun.name} ${gun.nameEn} ${gun.shortName}`.toLowerCase();
     return words.every((w) => hay.includes(w));
   });
