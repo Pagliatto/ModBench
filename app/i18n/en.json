@@ -109,7 +109,8 @@
     "pickSearch": "Search parts",
     "rpm": "{n} rpm",
     "sortFav": "Favorites first",
-    "onlyFav": "Favorites only"
+    "onlyFav": "Favorites only",
+    "missingRequired": "⚠ {n} required slot(s) empty. The gun can't be used in game like this."
   },
   "footer": {
     "refresh": "Refresh data",

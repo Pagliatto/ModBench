@@ -239,9 +239,8 @@ function renderStats(preview) {
     }
     row.append(el("span", "g-label", t(g.label)), bar, value);
     // 변화 전용 막대 (사용자 고름 ①): 가운데 0, 길이 = 바뀌는 비율(%), 한쪽 끝 = ±DELTA_FULL%.
-    // 마우스를 올린 부품이 있으면 지금 → 그 부품, 없으면 기본 → 지금
-    const from = preview ? cur : base[g.key], to = preview ? next : cur;
-    row.append(deltaBar(from, to, g.higherIsBetter));
+    // 부품에 마우스를 올렸을 때만 (지금 → 그 부품). 평소엔 비워 둠 — 기본과의 차이는 값 옆 '기본 ±' 글자로 (사용자 2026-12-01)
+    row.append(deltaBar(cur, preview ? next : cur, g.higherIsBetter));
     return row;
   }));
   // 크게 안 바뀌는 수치는 따로 한 줄 (무게는 바뀌는 만큼 표시)
@@ -261,7 +260,12 @@ function renderStats(preview) {
   const parts = installed(builder.build).map((x) => x.part);
   const now_ = parts.filter((p) => NOW_STATES.includes(p.buy)).length;
   const locked = parts.filter((p) => p.buy === "locked").length;
-  $("bSum").textContent = t("build.summary", { n: parts.length, now: now_, locked, other: parts.length - now_ - locked });
+  const sum = $("bSum");
+  sum.replaceChildren(t("build.summary", { n: parts.length, now: now_, locked, other: parts.length - now_ - locked }));
+  // 꼭 있어야 하는 자리가 비었으면 경고 (게임에서는 그 총을 쓸 수 없음 → 수치도 기본과 크게 다름)
+  const missing = treeRows(builder.build).filter((r) => r.slot.required && !r.partId).length;
+  sum.classList.toggle("warn-box", missing > 0);
+  if (missing) sum.append(el("b", "b-missing", t("build.missingRequired", { n: missing })));
 }
 
 function partIcon(part, cls) {
@@ -296,7 +300,8 @@ function renderTree() {
   hideRoutePop();
   const rows = treeRows(builder.build);
   $("bTree").replaceChildren(el("h3", "b-h", t("build.slots")), ...rows.map((r) => {
-    const row = el("div", "b-row" + (r.path === builder.selPath ? " sel" : "") + (r.partId ? "" : " empty"));
+    const row = el("div", "b-row" + (r.path === builder.selPath ? " sel" : "") + (r.partId ? "" : " empty")
+      + (!r.partId && r.slot.required ? " missing" : ""));
     row.style.paddingLeft = 8 + r.depth * 18 + "px";
     row.tabIndex = 0;
     row.setAttribute("role", "button");

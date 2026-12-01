@@ -142,6 +142,10 @@ main { flex: 1; overflow: auto; padding: 12px 16px; }
 .b-row + .b-row { border-top: 1px solid var(--line); }
 .b-row:hover { background: var(--tile-hover); }
 .b-row.sel { background: var(--mint-bg); border: 2px solid var(--mint); }
+.b-row.missing { background: rgba(240, 123, 123, .12); border: 2px solid #c25555; }  /* 비어 있는 필수 자리 */
+.b-row.missing .b-name { color: #ffb4b4; }
+.b-sum.warn-box { border-left-color: #f07b7b; background: rgba(240, 123, 123, .14); }
+.b-missing { display: block; margin-top: 4px; color: #ffb4b4; }
 .b-slot { width: 92px; flex: none; font-size: 12px; color: #c5ccd4; font-weight: 700; }
 .b-req { color: #ff8f8f; }
 .b-icon { width: 34px; height: 34px; flex: none; background: var(--bg); border: 1px solid var(--line); border-radius: 4px;
