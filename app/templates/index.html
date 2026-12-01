@@ -75,6 +75,7 @@
       <button type="button" class="btn bar-ctl" id="bBack">{{ t('build.back') }}</button>
       <h2 id="bTitle"></h2>
       <span class="saved-name" id="bSavedName" hidden></span>
+      <button type="button" class="btn bar-ctl primary" id="bRecommend">{{ t('rec.button') }}</button>
       <button type="button" class="btn bar-ctl" id="bSave">{{ t('builds.save') }}</button>
       <button type="button" class="btn bar-ctl" id="bShare">{{ t('builds.share') }}</button>
       <button type="button" class="btn bar-ctl" id="bReset">{{ t('build.reset') }}</button>
@@ -119,6 +120,17 @@
     </div>
   </dialog>
 
+  <!-- 조건 맞춤 추천 창 (recommend.js, 서버 app/recommend.py) -->
+  <dialog class="settings rec" id="recDialog" aria-labelledby="recTitle">
+    <div class="set-head">
+      <h2 id="recTitle"></h2>
+      <button type="button" class="set-close" id="recClose" title="{{ t('settings.close') }}" aria-label="{{ t('settings.close') }}">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <div class="set-item rec-body" id="recBody"></div>
+  </dialog>
+
   <!-- 작은 창: 조립 이름 넣기·공유 코드 붙여 넣기 (builds.js) -->
   <dialog class="settings mini" id="miniDialog" aria-labelledby="miniTitle">
     <div class="set-head">
@@ -141,6 +153,7 @@
   <script src="{{ static_url('builder.js') }}"></script>
   <script src="{{ static_url('mode.js') }}"></script>
   <script src="{{ static_url('builds.js') }}"></script>
+  <script src="{{ static_url('recommend.js') }}"></script>
   <script src="{{ static_url('alerts.js') }}"></script>
   <script src="{{ static_url('settings.js') }}"></script>
 </body>
