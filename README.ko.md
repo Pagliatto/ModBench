@@ -17,8 +17,6 @@
   &nbsp;·&nbsp; <a href="https://discord.gg/8MYr8QABYU">💬 디스코드</a>
 </p>
 
-> 🚧 **곧 첫 배포 예정.** 아직 받을 수 있는 파일은 없어요.
-
 > ModBench 는 **비공식** 팬 도구입니다. Battlestate Games(BSG)와 관련이 없고, BSG 가 승인한 프로그램이 아닙니다.
 
 <p align="center">

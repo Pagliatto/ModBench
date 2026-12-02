@@ -17,8 +17,6 @@
   &nbsp;·&nbsp; <a href="https://discord.gg/8MYr8QABYU">💬 Discord</a>
 </p>
 
-> 🚧 **First release coming soon.** There is nothing to download yet.
-
 > ModBench is an **unofficial** fan-made tool. It is not affiliated with or endorsed by Battlestate Games (BSG).
 
 <p align="center">

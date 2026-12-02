@@ -1,3 +1,20 @@
 {
-  "_about": "배포마다 '바뀐 점' (버전 → ko/en 줄 목록, 날짜). 디스코드 공지 카드(.github/scripts/discord_release.py)가 그대로 씀. 배포할 때 그 버전을 먼저 적고 태그를 붙임 (태그 시점 파일로 카드를 만듦)"
+  "_about": "배포마다 '바뀐 점' (버전 → ko/en 줄 목록, 날짜). 디스코드 공지 카드(.github/scripts/discord_release.py)가 그대로 씀. 배포할 때 그 버전을 먼저 적고 태그를 붙임 (태그 시점 파일로 카드를 만듦)",
+  "0.1.0": {
+    "date": "2026-12-02",
+    "ko": [
+      "첫 배포! 총을 고르고 부품 자리마다 부품을 끼워 보면 에르고·반동·무게가 바로 바뀌어요 (게임의 완성 총 수치와 맞춤)",
+      "부품마다 지금 살 수 있는지(상인 레벨·플리마켓·교환·퀘스트로 풀림)와 가장 싼 값, 조립 합계를 보여 줘요",
+      "조건 맞춤 추천: 에르고 최소·반동 최대를 정하면 지금 살 수 있는 부품으로 싼 조립·반동 낮은 조립·에르고 높은 조립을 찾아 줘요",
+      "부품 목록 필터: 구매 가능·즐겨찾기, 상인·플리마켓·교환, 성능 향상만·장착 불가 숨김",
+      "조립 저장, 짧은 코드로 친구와 공유, PvE·PvP·시즌 모드, 한국어·영어, 풀 HD 화면 (반쪽 화면도 가능)"
+    ],
+    "en": [
+      "First release! Pick a weapon and fit parts slot by slot — ergonomics, recoil and weight change right away (matched to the game's built weapons)",
+      "Every part shows whether you can buy it now (trader level, Flea Market, barter, quest unlock), its cheapest price and your build's total",
+      "Recommended build: set a minimum ergonomics and maximum recoil, and get the cheapest, lowest-recoil and highest-ergonomics builds you can buy now",
+      "Part list filters: buyable, favorites, trader / Flea Market / barter, improves stats, hide incompatible",
+      "Save builds, share them with friends as a short code, PvE / PvP / Seasonal modes, English and Korean, Full HD layout (half a screen works too)"
+    ]
+  }
 }
