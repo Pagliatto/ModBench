@@ -367,9 +367,16 @@ main { flex: 1; overflow: auto; padding: 12px 16px; }
 .b-pick-find { display: flex; gap: 8px; align-items: center; }
 .b-pick-find input { flex: 1; min-width: 0; }
 .b-pick-find select { flex: none; }
-.b-pick-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-.pick-sep { width: 1px; height: 18px; background: var(--line-strong); margin: 0 2px; }  /* 칩 종류 사이 얇은 칸막이 */
-.pick-chip { height: 26px; padding: 0 11px; font-size: 12px; line-height: 24px; text-align: center; }
+/* 이름표 + 붙은 버튼 묶음 (시안 B): 이름표 폭을 맞춰 버튼 묶음이 줄마다 같은 곳에서 시작 */
+.b-pick-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.b-pick-label { flex: none; width: 52px; font-size: 12px; font-weight: 700; color: var(--muted); }
+.pick-seg { display: inline-flex; height: 28px; box-sizing: border-box; border: 1px solid var(--line-strong); border-radius: 6px;
+            overflow: hidden; background: var(--btn); min-width: 0; }
+.pick-btn { height: 100%; padding: 0 11px; border: 0; border-right: 1px solid var(--line-strong); background: none;
+            color: var(--muted); font: inherit; font-size: 12px; text-align: center; white-space: nowrap; cursor: pointer; }
+.pick-btn:last-child { border-right: 0; }
+.pick-btn:hover { color: var(--text); background: rgba(255, 255, 255, .04); }
+.pick-btn.on { background: var(--mint-bg); color: var(--mint); font-weight: 700; }
 .b-pick-tools .check { display: flex; gap: 4px; align-items: center; }
 .b-list { position: relative; overflow: auto; margin-top: 8px; display: flex; flex-direction: column; gap: 6px; }
 /* 부품 줄: 칸 너비·줄 높이 고정 (사용자 2026-12-01: 들쭉날쭉하지 않게)

@@ -542,23 +542,22 @@ function renderPick() {
   }
   sort.value = builder.pickSort;
   sort.onchange = () => { builder.pickSort = sort.value; renderPick(); };
-  // 거르기: 한 상자에 다 같이 (사용자 2026-12-02: 묶음을 너무 나누지 말고). 1줄 검색·정렬, 2줄 칩 (넘치면 다음 줄)
-  // 구매 가능만·즐겨찾기만 (체크 칸이던 것, 같은 동작) | 구할 곳 상인·플리·교환 | 좋아지는 것만·같이 못 씀 숨기기
-  const routeChips = [["trader", "build.routeTrader"], ["flea", "build.routeFlea"], ["barter", "build.routeBarter"]]
-    .map(([kind, key]) => pickChip(key, builder.pickRoutes.has(kind), (on) => {
-      if (on) builder.pickRoutes.add(kind); else builder.pickRoutes.delete(kind);
-    }));
-  const chips = el("div", "b-pick-chips");
-  chips.append(
-    pickChip("home.onlyBuyable", builder.pickOnlyBuyable, (on) => { builder.pickOnlyBuyable = on; }),
-    pickChip("build.onlyFav", builder.pickOnlyFav, (on) => { builder.pickOnlyFav = on; }),
-    el("span", "pick-sep"), ...routeChips, el("span", "pick-sep"),
-    pickChip("build.better", builder.pickBetter, (on) => { builder.pickBetter = on; }),
-    pickChip("build.hideClash", builder.pickHideClash, (on) => { builder.pickHideClash = on; }));
+  // 거르기 상자 (사용자 2026-12-02 시안 B): 1줄 검색·정렬, 그 아래 '이름표 + 붙은 버튼 묶음' 세 줄
+  //   필터: 구매 가능 · 즐겨찾기 / 구매처: 상인 · 플리마켓 · 교환 / 표시: 성능 향상 · 장착 불가 숨김
   const find = el("div", "b-pick-find");
   find.append(search, sort);
   const filterBox = el("div", "b-pick-group");
-  filterBox.append(find, chips);
+  filterBox.append(find,
+    pickRow("build.rowFilter",
+      pickChip("build.fBuyable", builder.pickOnlyBuyable, (on) => { builder.pickOnlyBuyable = on; }),
+      pickChip("build.fFav", builder.pickOnlyFav, (on) => { builder.pickOnlyFav = on; })),
+    pickRow("build.rowSource", ...[["trader", "build.fTrader"], ["flea", "build.fFlea"], ["barter", "build.fBarter"]]
+      .map(([kind, key]) => pickChip(key, builder.pickRoutes.has(kind), (on) => {
+        if (on) builder.pickRoutes.add(kind); else builder.pickRoutes.delete(kind);
+      }))),
+    pickRow("build.rowShow",
+      pickChip("build.fBetter", builder.pickBetter, (on) => { builder.pickBetter = on; }),
+      pickChip("build.fHideClash", builder.pickHideClash, (on) => { builder.pickHideClash = on; })));
   head.append(filterBox);
   if (!row.slot.required) {
     // 빼기: 다른 줄과 달리 버튼으로 보이게 (사용자 2026-12-01: 버튼처럼 안 보임) — 빨간 테두리 + ✕, 이미 비었으면 회색 '비어 있음'
@@ -575,9 +574,18 @@ function renderPick() {
   fillPickList(list, row, current, now);
 }
 
+// 한 줄: 왼쪽 이름표 + 붙은 버튼 묶음 (위쪽 줄 PvE·PvP·시즌 버튼과 같은 모양)
+function pickRow(labelKey, ...buttons) {
+  const row = el("div", "b-pick-row");
+  const seg = el("div", "pick-seg");
+  seg.append(...buttons);
+  row.append(el("span", "b-pick-label", t(labelKey)), seg);
+  return row;
+}
+
 // 켜고 끄는 칩: 누르면 바꾸고 목록만 다시 그림 (머리 칸은 그대로 → 검색 칸 글자가 끊기지 않게)
 function pickChip(key, on, set) {
-  const chip = el("button", "chip pick-chip" + (on ? " on" : ""), t(key));
+  const chip = el("button", "pick-btn" + (on ? " on" : ""), t(key));
   chip.type = "button";
   chip.setAttribute("aria-pressed", String(on));
   chip.onclick = () => {
