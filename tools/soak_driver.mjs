@@ -14,7 +14,7 @@ const say = (obj) => console.log(JSON.stringify(obj));
 
 const edge = spawn(args.edge, [
   "--headless=new", `--remote-debugging-port=${DEBUG_PORT}`, `--user-data-dir=${args.profile}`,
-  "--no-first-run", "--no-default-browser-check", "--disable-extensions", "--window-size=960,1080", "about:blank",
+  "--no-first-run", "--no-default-browser-check", "--disable-extensions", "--window-size=1920,1080", "about:blank",
 ], { stdio: "ignore" });
 
 async function json(path, method = "GET") {

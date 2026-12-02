@@ -22,12 +22,12 @@
 > ModBench 는 **비공식** 팬 도구입니다. Battlestate Games(BSG)와 관련이 없고, BSG 가 승인한 프로그램이 아닙니다.
 
 <p align="center">
-  <img src="docs/screenshots/ko/build.png" alt="조립 화면: 위쪽에 총 수치, 왼쪽에 부품 자리 나무, 오른쪽에 고른 자리의 부품 목록" width="480">
+  <img src="docs/screenshots/ko/build.png" alt="조립 화면: 왼쪽에 총 사진과 수치, 가운데 부품 자리 나무, 오른쪽에 고른 자리의 부품 목록" width="860">
 </p>
 
 | 홈 | 조건 맞춤 추천 |
 |:---:|:---:|
-| <img src="docs/screenshots/ko/home.png" width="280"> | <img src="docs/screenshots/ko/recommend.png" width="280"> |
+| <img src="docs/screenshots/ko/home.png" width="420"> | <img src="docs/screenshots/ko/recommend.png" width="420"> |
 
 ## 하는 일
 
@@ -61,7 +61,7 @@
 
 **알아 두면 좋은 것**
 - **PvE 를 먼저 생각하고 만들었어요.** PvP·시즌도 되지만 틀린 곳이 있을 수 있어요. 이상한 점은 신고해 주세요.
-- 모니터 **절반**(FHD 에서 960×1080)에 맞춰 만들었어요.
+- **풀 HD 화면**(1920×1080)에 맞춰 만들었어요. 창을 줄이면 칸 수가 줄고, 화면 절반(960, Win + ←)에서도 쓸 수 있어요.
 - 가격과 구할 수 있는지는 tarkov.dev 데이터라 게임보다 조금 늦을 수 있어요.
 </details>
 

@@ -51,9 +51,9 @@ input.bar-ctl { display: block; flex: 1; text-align: left; }
 .brand img { width: 30px; height: 30px; }
 .brand .word { font-size: 18px; font-weight: 700; letter-spacing: .2px; }
 .brand .mod { color: var(--mint); } .brand .bench { color: #ecece6; }
-.search { flex: 1; min-width: 0; }
+.search { flex: 1; min-width: 0; max-width: 560px; }  /* FHD 에서 끝없이 길어지지 않게 */
 /* 게임 모드 버튼 [PvE | PvP | 시즌]: 한 덩어리 34px, 고른 칸만 민트 (다른 위쪽 줄 칸과 같은 높이) */
-.mode-switch { flex: none; display: inline-flex; height: 34px; box-sizing: border-box; border: 1px solid var(--line-strong);
+.mode-switch { flex: none; margin-left: auto; display: inline-flex; height: 34px; box-sizing: border-box; border: 1px solid var(--line-strong);
                border-radius: 6px; overflow: hidden; background: var(--btn); }
 .mode-btn { height: 100%; padding: 0 11px; border: 0; background: none; color: var(--muted); font: inherit; font-size: 13px;
             line-height: 32px; text-align: center; cursor: pointer; }
@@ -225,7 +225,8 @@ main { flex: 1; overflow: auto; padding: 12px 16px; }
 .tools .count { margin-left: auto; }
 
 /* 총 카드 목록 */
-.grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+/* 칸 수는 창 폭에 맞춰: FHD(1920) 7칸, 1280 5칸 (화면 기준 FHD, 사용자 2026-12-02) */
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
 .grid > .note { grid-column: 1 / -1; }  /* 안내 문장(불러오는 중·오류·검색 결과 없음)은 칸 하나가 아니라 줄 전체로 */
 .gun { position: relative; display: flex; flex-direction: column; gap: 4px; text-align: left; background: var(--tile);
        border: 1px solid var(--line-strong); border-radius: 8px; padding: 8px; cursor: pointer; min-width: 0; }
@@ -425,3 +426,16 @@ main { flex: 1; overflow: auto; padding: 12px 16px; }
 .rp-line li { line-height: 1.45; }
 .rp-note { color: var(--muted); margin: 0; }
 .route-pop > .rp-note { padding: 10px 12px 0; }
+
+/* ---------- 넓은 화면 (FHD 1920×1080 기준, 사용자 2026-12-02) ----------
+   1600 이상: 홈 위쪽 두 줄을 나란히, 조립 화면 3칸 (총·수치 / 부품 자리 / 부품 고르기). 그보다 좁으면 위의 2칸 그대로 (1280 까지) */
+@media (min-width: 1600px) {
+  .home-top { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; margin-bottom: 12px; }
+  .home-top .recent { margin-bottom: 0; }
+  .b-grid { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr) minmax(0, 6fr); }
+  .b-left { display: contents; }  /* 총 카드·부품 자리를 각자 한 칸으로 */
+  .b-gun { position: sticky; top: 0; }
+  .b-gun-top { grid-template-columns: minmax(0, 1fr); height: auto; }  /* 사진 위, 수치 아래 */
+  .b-photo { height: 220px; }
+  .b-tree { max-height: calc(100vh - 150px); overflow-y: auto; }  /* 자리 나무도 화면 높이 안에서만 스크롤 */
+}

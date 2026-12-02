@@ -10,7 +10,7 @@ const args = Object.fromEntries(process.argv.slice(2).reduce((acc, v, i, all) =>
 const DEBUG_PORT = 9334;
 const edge = spawn(args.edge, [
   "--headless=new", "--hide-scrollbars", `--remote-debugging-port=${DEBUG_PORT}`, `--user-data-dir=${args.profile}`,
-  "--no-first-run", "--no-default-browser-check", "--disable-extensions", "--window-size=960,1080", "about:blank",
+  "--no-first-run", "--no-default-browser-check", "--disable-extensions", "--window-size=1920,1080", "about:blank",
 ], { stdio: "ignore" });
 
 let target;
@@ -33,7 +33,7 @@ async function js(expression) {
 const UNTIL = `const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const until = async (ok, ms = 30000) => { const t = Date.now(); while (!ok()) { if (Date.now() - t > ms) throw new Error("기다림 시간 초과"); await wait(100); } };`;
 
-await send("Emulation.setDeviceMetricsOverride", { width: 960, height: 1080, deviceScaleFactor: 1, mobile: false });
+await send("Emulation.setDeviceMetricsOverride", { width: 1920, height: 1080, deviceScaleFactor: 1, mobile: false });
 await send("Page.navigate", { url: `${args.url}?lang=${args.lang}` });
 
 const shots = [
