@@ -187,6 +187,8 @@ input.bar-ctl { display: block; flex: 1; text-align: left; }
           border: 1px solid var(--line); border-radius: 6px; padding: 5px 10px; }
 .lv-row.player { grid-column: 1 / -1; }
 /* 상인 레벨 제목 줄 (줄 전체): 굵은 제목 + 짧은 설명 */
+/* 상인 칸: 세로로 먼저 채움 (줄 수는 화면이 상인 수의 절반으로 정함) */
+.lv-traders { grid-column: 1 / -1; display: grid; grid-auto-flow: column; grid-template-columns: 1fr 1fr; gap: 6px 16px; }
 .lv-head { grid-column: 1 / -1; display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
 .lv-head b { font-size: 13px; color: var(--mint); }
 .lv-head span { font-size: 12px; color: var(--muted); }

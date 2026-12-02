@@ -92,6 +92,9 @@ function levelGrid() {
   const head = el("div", "lv-head");
   head.append(el("b", "", t("levels.tradersHead")), el("span", "", t("levels.tradersHelp")));
   grid.append(head);
+  // 상인 칸은 위에서 아래로 (사용자 2026-12-02: 게임 아이콘 순서를 세로로 읽게). 왼쪽 열부터 반씩
+  const traders = el("div", "lv-traders");
+  traders.style.gridTemplateRows = `repeat(${Math.max(1, Math.ceil(state.data.traders.length / 2))}, auto)`;
   for (const trader of state.data.traders) {
     const select = el("select");
     for (let lv = 1; lv <= trader.maxLevel; lv++) {
@@ -103,8 +106,9 @@ function levelGrid() {
     }
     select.value = s.traders[trader.id] || 1;
     select.onchange = () => saveLevels({ traders: { [trader.id]: Number(select.value) } });
-    grid.append(levelRow(trader.name, select));
+    traders.append(levelRow(trader.name, select));
   }
+  grid.append(traders);
   return grid;
 }
 
