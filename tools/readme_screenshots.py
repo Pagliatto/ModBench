@@ -5,7 +5,7 @@ r"""README 화면 사진 다시 찍기 (RaidBriefer tools/readme_screenshots.mjs
 - 이 파이썬 안에서 ModBench 서버를 따로 켬 (포트 8786). 설정은 임시 폴더의 **깨끗한 시험 설정**
   (내 레벨·즐겨찾기·저장한 조립이 사진에 나오지 않게), tarkov.dev 데이터는 cache/ 의 **복사본**
 - 인터넷에 묻지 않음 (데이터 확인은 '그대로' 로 바꿈)
-- 화면은 tools/readme_screenshots.mjs (Node 22 + Microsoft Edge, 화면 없이) 가 960x1080 으로 찍음
+- 화면은 tools/readme_screenshots.mjs (Node 22 + Microsoft Edge, 화면 없이) 가 1920x1080 으로 찍음
   → docs/screenshots/<ko|en>/home.png · build.png · recommend.png
 """
 

@@ -22,12 +22,12 @@
 > ModBench is an **unofficial** fan-made tool. It is not affiliated with or endorsed by Battlestate Games (BSG).
 
 <p align="center">
-  <img src="docs/screenshots/en/build.png" alt="Builder: weapon stats at the top, the slot tree on the left and the parts for the selected slot on the right" width="480">
+  <img src="docs/screenshots/en/build.png" alt="Builder: weapon photo and stats on the left, the slot tree in the middle and the parts for the selected slot on the right" width="860">
 </p>
 
 | Home | Recommended build |
 |:---:|:---:|
-| <img src="docs/screenshots/en/home.png" width="280"> | <img src="docs/screenshots/en/recommend.png" width="280"> |
+| <img src="docs/screenshots/en/home.png" width="420"> | <img src="docs/screenshots/en/recommend.png" width="420"> |
 
 ## What it does
 
@@ -61,7 +61,7 @@
 
 **Good to know**
 - **Made for PvE first.** PvP and Seasonal are supported, but some things may be wrong there. Please report anything odd.
-- Made for **half** a monitor (960×1080 on FHD).
+- Made for a **Full HD** screen (1920×1080). Narrower windows (down to 1280) get fewer columns.
 - Prices and availability come from tarkov.dev and can lag behind the game a little.
 </details>
 

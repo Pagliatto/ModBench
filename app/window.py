@@ -27,8 +27,10 @@ USER_DIR = paths.USER_DIR
 WINDOW_FILE = USER_DIR / "window.json"
 ICON_FILE = Path(__file__).resolve().parent / "static" / "icons" / "ModBench.ico"
 
-DEFAULT_SIZE = (960, 1080)  # FHD(1920×1080) 모니터의 반쪽, 세로로 긴 창
-MIN_SIZE = (840, 760)  # 너무 작으면 화면이 깨짐 (화면이 생기면 다시 재 보기)
+# 화면 기준 FHD 1920×1080 (사용자 2026-12-02). 처음 켤 때는 화면 가득(최대화), 최대화를 풀면 이 크기
+# 크기는 모두 '논리 픽셀' (pywebview 가 화면 배율을 곱함). 화면이 더 작으면(배율 150% 노트북 등) 작업 영역에 맞춰 줄임 (검수 23)
+DEFAULT_SIZE = (1600, 900)
+MIN_SIZE = (1280, 720)  # 이보다 좁으면 칸이 깨짐 (1280 에서 홈 5칸·조립 2칸 확인)
 
 
 def _url(port: int) -> str:
@@ -62,34 +64,137 @@ def _whole(value, low: int, high: int):
     return int(value)
 
 
-def _load_geometry() -> dict:
-    """창 크기·위치. 파일이 없거나 망가져도 절대 오류를 내지 않고 기본 크기로"""
-    default = {"width": DEFAULT_SIZE[0], "height": DEFAULT_SIZE[1]}
+def _monitors() -> list:
+    """모니터마다 작업 영역(작업 표시줄 뺀 곳)을 논리 픽셀 (왼, 위, 오른, 아래) 로. 주 모니터가 맨 앞. 못 재면 []
+    잠깐 '실제 픽셀로 재기'(이 스레드만, 끝나면 되돌림)로 잰 뒤 그 모니터의 화면 배율로 나눔 (모니터마다 배율이 다를 수 있음)"""
+    try:
+        import ctypes
+        from ctypes import wintypes
+
+        user32 = ctypes.windll.user32
+
+        class MonitorInfo(ctypes.Structure):
+            _fields_ = [("cbSize", wintypes.DWORD), ("rcMonitor", wintypes.RECT), ("rcWork", wintypes.RECT),
+                        ("dwFlags", wintypes.DWORD)]
+
+        try:
+            dpi_for = ctypes.windll.shcore.GetDpiForMonitor  # Windows 8.1 이상
+        except Exception:
+            dpi_for = None
+        set_ctx = getattr(user32, "SetThreadDpiAwarenessContext", None)  # Windows 10 1607 이상
+        old = None
+        if set_ctx is not None:
+            set_ctx.argtypes = [ctypes.c_void_p]
+            set_ctx.restype = ctypes.c_void_p
+            old = set_ctx(ctypes.c_void_p(-4))  # PER_MONITOR_AWARE_V2
+        found = []
+        try:
+            proc = ctypes.WINFUNCTYPE(ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p, ctypes.POINTER(wintypes.RECT), ctypes.c_void_p)
+
+            def each(handle, _dc, _rect, _data):
+                info = MonitorInfo()
+                info.cbSize = ctypes.sizeof(MonitorInfo)
+                if user32.GetMonitorInfoW(ctypes.c_void_p(handle), ctypes.byref(info)):
+                    dpi_x, dpi_y = wintypes.UINT(96), wintypes.UINT(96)
+                    if dpi_for is not None and set_ctx is not None:
+                        dpi_for(ctypes.c_void_p(handle), 0, ctypes.byref(dpi_x), ctypes.byref(dpi_y))
+                    scale = max(dpi_x.value, 96) / 96
+                    r = info.rcWork
+                    found.append((bool(info.dwFlags & 1),
+                                  (int(r.left / scale), int(r.top / scale), int(r.right / scale), int(r.bottom / scale))))
+                return 1
+
+            user32.EnumDisplayMonitors.argtypes = [ctypes.c_void_p, ctypes.c_void_p, proc, ctypes.c_void_p]
+            user32.EnumDisplayMonitors(None, None, proc(each), None)
+        finally:
+            if old:
+                set_ctx(ctypes.c_void_p(old))
+        areas = [rect for _primary, rect in sorted(found, key=lambda m: not m[0])
+                 if rect[2] - rect[0] >= 200 and rect[3] - rect[1] >= 200]
+        return areas
+    except Exception:
+        return []
+
+
+def _place(monitors: list, x, y):
+    """창 머리(왼쪽 위 100×40)가 들어 있는 모니터의 작업 영역. 어느 모니터에도 없으면 None (모니터 사이 빈 곳 포함)"""
+    for left, top, right, bottom in monitors:
+        if left <= x and x + 100 <= right and top <= y and y + 40 <= bottom:
+            return (left, top, right, bottom)
+    return None
+
+
+def _sizes(area) -> tuple:
+    """(기본 크기, 최소 크기): 그 모니터 작업 영역보다 크지 않게 (배율 150% FHD 노트북 = 논리 1280×약 690)"""
+    if not area:
+        return DEFAULT_SIZE, MIN_SIZE
+    ww, wh = area[2] - area[0], area[3] - area[1]
+    return (min(DEFAULT_SIZE[0], ww), min(DEFAULT_SIZE[1], wh)), (min(MIN_SIZE[0], ww), min(MIN_SIZE[1], wh))
+
+
+def _load_geometry(monitors: list | None = None) -> tuple:
+    """(창 크기·위치·최대화, 최소 크기). 파일이 없거나 망가져도 절대 오류를 내지 않고 기본(주 모니터, 최대화)으로.
+    저장된 위치가 들어 있는 모니터에 맞춰 크기를 줄이고, 어느 모니터에도 없으면 위치를 버림 (모니터를 빼거나 바꾼 경우)"""
+    monitors = monitors or []
+    primary = monitors[0] if monitors else None
+    default_size, min_size = _sizes(primary)
+    default = {"width": default_size[0], "height": default_size[1], "maximized": True}  # 처음·옛 반쪽 크기 기록이면 화면 가득
     try:
         saved = json.loads(WINDOW_FILE.read_text(encoding="utf-8"))
         if not isinstance(saved, dict):
-            return default
-        w = _whole(saved.get("width"), MIN_SIZE[0], 20000)
-        h = _whole(saved.get("height"), MIN_SIZE[1], 20000)
+            return default, min_size
+        x = _whole(saved.get("x"), -20000, 20000)
+        y = _whole(saved.get("y"), -20000, 20000)
+        area = _place(monitors, x, y) if monitors and x is not None and y is not None else None
+        if monitors and area is None:
+            x = y = None  # 화면 밖 위치는 버림 → 주 모니터에
+        area = area or primary
+        default_size, min_size = _sizes(area)
+        w = _whole(saved.get("width"), min_size[0], 20000)  # 그 모니터의 최소 (배율 150% 면 높이 688 도 정상)
+        h = _whole(saved.get("height"), min_size[1], 20000)
         if w is None or h is None:
-            return default
-        geo = {"width": w, "height": h}
-        # 위치는 모니터를 뺐을 때 화면 밖으로 나갈 수 있어서, 아주 이상한 값이면 버림
-        x = _whole(saved.get("x"), -10000, 20000)
-        y = _whole(saved.get("y"), -1000, 10000)
+            return default, min_size
+        if area:
+            w, h = min(w, area[2] - area[0]), min(h, area[3] - area[1])
+        geo = {"width": w, "height": h, "maximized": saved.get("maximized") is True}
         if x is not None and y is not None:
             geo.update(x=x, y=y)
-        return geo
+        return geo, min_size
     except Exception:
-        return default
+        return default, min_size
 
 
-def _save_geometry(window) -> None:
+def _normal_now(window) -> bool:
+    """창이 최대화·최소화가 아닌 '일반' 상태인지 (Windows 에 직접 물음). 못 물으면 False"""
     try:
-        geo = {"x": window.x, "y": window.y, "width": window.width, "height": window.height}
-        if geo["width"] >= MIN_SIZE[0] and geo["height"] >= MIN_SIZE[1]:  # 최소화 상태 값은 저장 안 함
-            USER_DIR.mkdir(exist_ok=True)
-            WINDOW_FILE.write_text(json.dumps(geo), encoding="utf-8")
+        import ctypes
+
+        hwnd = ctypes.c_void_p(window.native.Handle.ToInt64())
+        return not ctypes.windll.user32.IsZoomed(hwnd) and not ctypes.windll.user32.IsIconic(hwnd)
+    except Exception:
+        return False
+
+
+def _remember_normal(window, state: dict) -> None:
+    """일반 창일 때 크기·위치를 기억 (최대화 → 닫기 → 다시 켜서 최대화를 풀면 이 크기·위치로, 검수 24)"""
+    try:
+        if _normal_now(window):
+            state["normal"] = {"x": window.x, "y": window.y, "width": window.width, "height": window.height}
+    except Exception:
+        pass
+
+
+def _save_geometry(window, state: dict) -> None:
+    """닫을 때: 최대화였으면 '최대화' + 마지막 일반 창 크기·위치, 아니면 지금 크기·위치. 최소화 상태로 닫으면 마지막 일반 값"""
+    try:
+        if _normal_now(window):
+            state["maximized"] = False
+            _remember_normal(window, state)
+        geo = dict(state.get("normal") or {}, maximized=bool(state.get("maximized")))
+        if not geo.get("width") or not geo.get("height"):
+            geo.update(width=DEFAULT_SIZE[0], height=DEFAULT_SIZE[1])
+        USER_DIR.mkdir(exist_ok=True)
+        WINDOW_FILE.write_text(json.dumps(geo), encoding="utf-8")
     except Exception:
         pass  # 창 위치를 못 남겨도 프로그램 사용에는 문제없음
 
@@ -166,15 +271,31 @@ def main() -> None:
     # 이미 켜져 있으면(브라우저 방식으로 켰거나 창을 하나 더 열었을 때) 그 서버를 같이 씀
 
     _prepare_webview()
+    geo, min_size = _load_geometry(_monitors())
     window = webview.create_window(
         "ModBench",
         _url(port),
-        **_load_geometry(),
-        min_size=MIN_SIZE,
+        **geo,
+        min_size=min_size,
         background_color="#0f1114",  # 화면이 뜨기 전 하얗게 번쩍이지 않게 (앱 배경색)
         text_select=True,  # 부품 이름 복사 등 브라우저처럼 글자 선택 가능
     )
-    window.events.closing += lambda: _save_geometry(window)
+    # 최대화 여부와 최대화 전 일반 창 크기·위치를 따로 기억 (최대화로 닫아도 다음엔 최대화로, 풀면 원래 크기로)
+    state = {"maximized": geo.get("maximized", False),
+             "normal": {k: geo[k] for k in ("x", "y", "width", "height") if k in geo}}
+
+    def on_maximized():
+        state["maximized"] = True
+
+    def on_restored():
+        state["maximized"] = False
+        _remember_normal(window, state)
+
+    window.events.maximized += on_maximized
+    window.events.restored += on_restored
+    window.events.resized += lambda *_: _remember_normal(window, state)  # 일반 창일 때만 기억 (최대화 크기는 안 남김)
+    window.events.moved += lambda *_: _remember_normal(window, state)
+    window.events.closing += lambda: _save_geometry(window, state)
     updater.set_exit_handler(window.destroy)  # 업데이트할 때 창을 닫아서 도우미가 파일을 바꿀 수 있게
 
     USER_DIR.mkdir(exist_ok=True)
