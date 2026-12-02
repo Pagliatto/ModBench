@@ -403,7 +403,10 @@ main { flex: 1; overflow: auto; padding: 12px 16px; }
 /* 이름 줄: 이름 + '확장 N' 배지 (윗줄에만) */
 .b-opt-info > .b-opt-top { display: flex; align-items: center; gap: 6px; min-width: 0; }  /* > span 의 block 보다 우선 (검수 25) */
 .b-opt-top .b-opt-name { flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.b-ext { flex: none; background: rgba(170, 140, 255, .16); border: 1px solid #8b74d6; color: #cdbdff; }
+/* 이름 줄 높이(17px) 안에 들어가게: 배지가 줄을 키우면 아래 수치·가격 줄이 밀림 (사용자 2026-12-02) */
+.b-opt-info > .b-opt-top { height: 17px; }
+.b-ext { flex: none; box-sizing: border-box; height: 17px; line-height: 15px; padding: 0 6px; align-self: center;
+         background: rgba(170, 140, 255, .16); border: 1px solid #8b74d6; color: #cdbdff; }
 .b-opt-stat { font-size: 12px; color: var(--muted); }
 .b-opt-preview { font-size: 12px; }
 .b-opt-preview > * + * { margin-left: 10px; }
