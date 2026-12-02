@@ -88,6 +88,10 @@ function levelGrid() {
     saveLevels({ playerLevel: value });
   };
   grid.append(levelRow(t("top.playerLevel"), player, "player"));
+  // 상인 줄 위 제목: 무엇을 고르는지 알게 (사용자 2026-12-02: 처음 설정에서 '상인 우호도'라는 표시가 없어 헷갈림)
+  const head = el("div", "lv-head");
+  head.append(el("b", "", t("levels.tradersHead")), el("span", "", t("levels.tradersHelp")));
+  grid.append(head);
   for (const trader of state.data.traders) {
     const select = el("select");
     for (let lv = 1; lv <= trader.maxLevel; lv++) {

@@ -186,6 +186,10 @@ input.bar-ctl { display: block; flex: 1; text-align: left; }
 .lv-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; background: var(--tile);
           border: 1px solid var(--line); border-radius: 6px; padding: 5px 10px; }
 .lv-row.player { grid-column: 1 / -1; }
+/* 상인 레벨 제목 줄 (줄 전체): 굵은 제목 + 짧은 설명 */
+.lv-head { grid-column: 1 / -1; display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
+.lv-head b { font-size: 13px; color: var(--mint); }
+.lv-head span { font-size: 12px; color: var(--muted); }
 .lv-row input[type=number] { width: 70px; }
 .lv-row select { min-width: 70px; }
 .q-state { margin: 0 0 10px; font-weight: 700; color: var(--muted); }
