@@ -17,8 +17,6 @@
   &nbsp;·&nbsp; <a href="https://discord.gg/8MYr8QABYU">💬 Discord</a>
 </p>
 
-> 🚧 **First release coming soon.** There is nothing to download yet.
-
 > ModBench is an **unofficial** fan-made tool. It is not affiliated with or endorsed by Battlestate Games (BSG).
 
 <p align="center">
@@ -31,10 +29,10 @@
 
 ## What it does
 
-- **Fit parts slot by slot** and see **ergonomics, recoil and weight** change right away. The numbers match the game's built weapons.
+- **Fit parts slot by slot** and see **ergonomics, recoil and weight** change right away.
 - **Can you buy it now?** Every part shows the trader and level, the Flea Market, a barter or a quest unlock, plus the cheapest price and your build's total.
 - **Recommended build**: set a minimum ergonomics and maximum recoil, and get the cheapest, lowest-recoil and highest-ergonomics builds you can buy.
-- **Save builds and share them** with a short code (paste it in Discord, a friend loads it).
+- **Save builds and share them** with friends as a short code
 - **English and Korean**, item names as they appear in the game, and one-click updates.
 
 <details>
@@ -49,18 +47,17 @@
 **Buying**
 - Your player level and trader levels decide what you can buy now; finished quests are read from the game log (read only)
 - Cheapest price right now (trader price or the Flea Market's 24-hour average). Prices refresh every hour while the app is open
-- Other ways to get it: barters, crafts, quest rewards and in-raid sources (checked on the official wiki)
+- Other ways to get it: barters, crafts, quest rewards and in-raid sources
 
 **Recommended build**
 - Sliders for minimum ergonomics and maximum vertical recoil, an optional budget, and only parts you can buy now
-- Your magazine is kept as it is (that's a matter of taste)
+- Your magazine is kept as it is
 
 **More**
 - Game modes: PvE, PvP and Seasonal, with separate levels and Flea Market prices per mode
 - 🔔 Alerts menu: problems are shown with a code, and the report buttons fill it in for you
 
 **Good to know**
-- **Made for PvE first.** PvP and Seasonal are supported, but some things may be wrong there. Please report anything odd.
 - Made for a **Full HD** screen (1920×1080). Narrower windows get fewer columns, and half a screen (960 wide, Win + ←) works too.
 - Prices and availability come from tarkov.dev and can lag behind the game a little.
 </details>

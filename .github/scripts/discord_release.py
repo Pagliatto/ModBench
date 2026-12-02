@@ -2,6 +2,7 @@
 
 깃허브 Actions(.github/workflows/discord-release.yml)가 실행한다.
 '바뀐 점'은 data/release_notes.json 의 그 버전 ko/en 줄을 그대로 쓴다.
+제목 줄은 기본 '바뀐 점 / What's new', 그 버전에 heading_ko·heading_en 이 있으면 그것 (첫 배포 = '주요 기능 / Features').
 
 환경 변수
   WEBHOOK_NOTICE   공지 채널 웹훅 (깃허브 Secrets, 릴리스 이벤트일 때만 씀)
@@ -48,16 +49,28 @@ def _lines(value):
     return [x.strip() for x in value if isinstance(x, str) and x.strip()]
 
 
+HEADINGS = ("바뀐 점", "What's new")  # 제목 줄 기본값 (첫 배포처럼 다르게 쓰려면 그 버전에 heading_ko·heading_en)
+HEADING_MAX = 60
+
+
+def _heading(value, default):
+    """제목 줄: 짧은 한 줄 문자열만, 아니면 기본값"""
+    if isinstance(value, str) and value.strip() and len(value.strip()) <= HEADING_MAX and "\n" not in value:
+        return value.strip()
+    return default
+
+
 def load_notes(version):
-    """그 버전의 (ko 줄, en 줄). 없거나 파일이 이상하면 ([], [])."""
+    """그 버전의 (ko 줄, en 줄, ko 제목, en 제목). 없거나 파일이 이상하면 줄은 빈 목록, 제목은 기본값."""
     try:
         data = json.loads(NOTES.read_text(encoding="utf-8"))
     except (OSError, ValueError):
-        return [], []
+        return [], [], *HEADINGS
     entry = data.get(version) if isinstance(data, dict) else None
     if not isinstance(entry, dict):
-        return [], []
-    return _lines(entry.get("ko")), _lines(entry.get("en"))
+        return [], [], *HEADINGS
+    return (_lines(entry.get("ko")), _lines(entry.get("en")),
+            _heading(entry.get("heading_ko"), HEADINGS[0]), _heading(entry.get("heading_en"), HEADINGS[1]))
 
 
 def bullets(lines):
@@ -74,13 +87,13 @@ def build_payload(env):
     if not url.startswith("https://github.com/") or len(url) > URL_MAX:
         url = f"https://github.com/{repo}/releases/tag/{tag}"
 
-    ko, en = load_notes(version)
+    ko, en, heading_ko, heading_en = load_notes(version)
     parts = []
     if ko or en:
         if ko:
-            parts.append("**🇰🇷 바뀐 점**\n" + bullets(ko))
+            parts.append(f"**🇰🇷 {heading_ko}**\n" + bullets(ko))
         if en:
-            parts.append("**🇺🇸 What's new**\n" + bullets(en))
+            parts.append(f"**🇺🇸 {heading_en}**\n" + bullets(en))
     else:
         # release_notes.json 에 없으면 깃허브 릴리스 설명이라도 보여 줌
         body = (env.get("RELEASE_BODY") or "").strip()
