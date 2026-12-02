@@ -15,6 +15,10 @@ const builder = {
   centerCurrent: false, // 다음에 부품 목록을 그릴 때 지금 끼운 부품을 가운데로 (자리를 눌렀을 때)
   pickOnlyBuyable: false,
   pickOnlyFav: false,
+  // 부품 거르기 (사용자 2026-12-02): 구할 곳 칩(켠 곳 중 하나라도 지금 되는 부품만, 다 끄면 전부), 좋아지는 것만, 같이 못 씀 숨기기
+  pickRoutes: new Set(),
+  pickBetter: false,
+  pickHideClash: false,
   loading: 0,      // 늦게 온 응답이 새 총을 덮지 않게 (요청 번호)
 };
 
@@ -538,21 +542,24 @@ function renderPick() {
   }
   sort.value = builder.pickSort;
   sort.onchange = () => { builder.pickSort = sort.value; renderPick(); };
-  const only = el("label", "check");
-  const cb = el("input");
-  cb.type = "checkbox";
-  cb.checked = builder.pickOnlyBuyable;
-  cb.onchange = () => { builder.pickOnlyBuyable = cb.checked; renderPick(); };
-  only.append(cb, " " + t("home.onlyBuyable"));
-  const onlyFav = el("label", "check");
-  const fcb = el("input");
-  fcb.type = "checkbox";
-  fcb.checked = builder.pickOnlyFav;
-  fcb.onchange = () => { builder.pickOnlyFav = fcb.checked; renderPick(); };
-  onlyFav.append(fcb, " " + t("build.onlyFav"));
-  const tools = el("div", "b-pick-tools");
-  tools.append(sort, only, onlyFav);
-  head.append(search, tools);
+  // 거르기: 한 상자에 다 같이 (사용자 2026-12-02: 묶음을 너무 나누지 말고). 1줄 검색·정렬, 2줄 칩 (넘치면 다음 줄)
+  // 구매 가능만·즐겨찾기만 (체크 칸이던 것, 같은 동작) | 구할 곳 상인·플리·교환 | 좋아지는 것만·같이 못 씀 숨기기
+  const routeChips = [["trader", "build.routeTrader"], ["flea", "build.routeFlea"], ["barter", "build.routeBarter"]]
+    .map(([kind, key]) => pickChip(key, builder.pickRoutes.has(kind), (on) => {
+      if (on) builder.pickRoutes.add(kind); else builder.pickRoutes.delete(kind);
+    }));
+  const chips = el("div", "b-pick-chips");
+  chips.append(
+    pickChip("home.onlyBuyable", builder.pickOnlyBuyable, (on) => { builder.pickOnlyBuyable = on; }),
+    pickChip("build.onlyFav", builder.pickOnlyFav, (on) => { builder.pickOnlyFav = on; }),
+    el("span", "pick-sep"), ...routeChips, el("span", "pick-sep"),
+    pickChip("build.better", builder.pickBetter, (on) => { builder.pickBetter = on; }),
+    pickChip("build.hideClash", builder.pickHideClash, (on) => { builder.pickHideClash = on; }));
+  const find = el("div", "b-pick-find");
+  find.append(search, sort);
+  const filterBox = el("div", "b-pick-group");
+  filterBox.append(find, chips);
+  head.append(filterBox);
   if (!row.slot.required) {
     // 빼기: 다른 줄과 달리 버튼으로 보이게 (사용자 2026-12-01: 버튼처럼 안 보임) — 빨간 테두리 + ✕, 이미 비었으면 회색 '비어 있음'
     // 목록 위(머리 칸)에 둬서 목록을 내려도 따라다님 (사용자 2026-12-02: 상단 고정)
@@ -568,6 +575,29 @@ function renderPick() {
   fillPickList(list, row, current, now);
 }
 
+// 켜고 끄는 칩: 누르면 바꾸고 목록만 다시 그림 (머리 칸은 그대로 → 검색 칸 글자가 끊기지 않게)
+function pickChip(key, on, set) {
+  const chip = el("button", "chip pick-chip" + (on ? " on" : ""), t(key));
+  chip.type = "button";
+  chip.setAttribute("aria-pressed", String(on));
+  chip.onclick = () => {
+    const next = !chip.classList.contains("on");
+    set(next);
+    chip.classList.toggle("on", next);
+    chip.setAttribute("aria-pressed", String(next));
+    const row = treeRows(builder.build).find((r) => r.path === builder.selPath);
+    const list = document.querySelector("#bPick .b-list");
+    if (row && list) fillPickList(list, row, builder.build[row.path], computeStats(builder.build));
+  };
+  return chip;
+}
+
+// 구할 곳 칩: 켠 곳 중 하나라도 '지금 되는' 방법이 있는 부품 (다 끄면 거르지 않음)
+function routeOk(part) {
+  if (!builder.pickRoutes.size) return true;
+  return (part.routes || []).some((r) => builder.pickRoutes.has(r.kind) && r.ready === true);
+}
+
 // 부품 목록만 그림 (검색·정렬·거르기 반영)
 function fillPickList(list, row, current, now) {
   const words = builder.pickSearch.trim().toLowerCase().split(/\s+/).filter(Boolean);
@@ -575,9 +605,14 @@ function fillPickList(list, row, current, now) {
     const after = computeStats(withPart(row.path, part.id));
     return { part, after, conflict: part.id === current ? null : conflictWith(row.path, part) };
   });
-  options = options.filter(({ part }) => {
+  options = options.filter(({ part, after, conflict }) => {
+    if (part.id === current) return true; // 지금 끼운 부품은 거르지 않음 (비교 기준이라 늘 보이게)
     if (builder.pickOnlyBuyable && !NOW_STATES.includes(part.buy)) return false;
     if (builder.pickOnlyFav && !partFavs().has(part.id)) return false;
+    if (!routeOk(part)) return false;
+    // 좋아지는 것만: 지금보다 에르고가 오르거나 수직 반동이 줄면 (하나라도, 사용자 2026-12-02)
+    if (builder.pickBetter && !(after.ergo > now.ergo || after.recoilV < now.recoilV)) return false;
+    if (builder.pickHideClash && conflict) return false;
     const hay = part.name.toLowerCase() + " " + part.shortName.toLowerCase();
     return words.every((w) => hay.includes(w));
   });
@@ -613,7 +648,16 @@ function optionRow(row, o, now, current) {
   const div = el("div", "b-opt" + (part.id === current ? " cur" : "") + (conflict ? " off" : ""));
   div.title = part.name;
   const info = el("div", "b-opt-info");
-  info.append(el("span", "b-opt-name", part.name));
+  // 이름 줄: 다른 부품을 더 달 수 있으면 '확장 N' 배지 (윗줄에만, 사용자 2026-12-02)
+  const top = el("span", "b-opt-top");
+  top.append(el("span", "b-opt-name", part.name));
+  const ext = (part.slots || []).length;
+  if (ext) {
+    const extBadge = el("span", "badge b-ext", t("parts.ext", { n: ext }));
+    extBadge.title = t("parts.extTip", { n: ext });
+    top.append(extBadge);
+  }
+  info.append(top);
   const ergo = signedNum(part.ergo), recoil = signedNum(part.recoil);
   // 부품 수치 줄: 좋아지는 값 초록, 나빠지는 값 빨강 (에르고는 +가 좋음, 반동은 -가 좋음). 무게는 색 없음
   const statLine = el("span", "b-opt-stat");

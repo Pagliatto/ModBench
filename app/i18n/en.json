@@ -34,7 +34,9 @@
     "conflict": "Can't use with: {name}",
     "pvErgo": "Ergo",
     "pvRecoilV": "V. recoil",
-    "removed": "Empty"
+    "removed": "Empty",
+    "ext": "+{n} slots",
+    "extTip": "Fits {n} more parts"
   },
   "buy": {
     "flea": "Flea Market",
@@ -114,7 +116,12 @@
     "rpm": "{n} rpm",
     "onlyFav": "Favorites only",
     "missingRequired": "⚠ {n} required slot(s) empty. The gun can't be used in game like this.",
-    "clickToRemove": "Equipped · click again to remove"
+    "clickToRemove": "Equipped · click again to remove",
+    "routeTrader": "Trader",
+    "routeFlea": "Flea",
+    "routeBarter": "Barter",
+    "better": "Improvements only",
+    "hideClash": "Hide incompatible"
   },
   "footer": {
     "refresh": "Refresh prices & data",
