@@ -61,7 +61,7 @@
 
 **Good to know**
 - **Made for PvE first.** PvP and Seasonal are supported, but some things may be wrong there. Please report anything odd.
-- Made for a **Full HD** screen (1920×1080). Narrower windows (down to 1280) get fewer columns.
+- Made for a **Full HD** screen (1920×1080). Narrower windows get fewer columns, and half a screen (960 wide, Win + ←) works too.
 - Prices and availability come from tarkov.dev and can lag behind the game a little.
 </details>
 
