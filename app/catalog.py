@@ -413,8 +413,18 @@ def route_names(gun_list: list, item_names, lang: str | None) -> dict:
     return out
 
 
+# 상인 순서 = 게임 상인 아이콘 순서 (사용자 2026-12-02, 위키 Traders 문서 순서와 같음). 목록에 없는 상인은 뒤에 dev 순서대로
+TRADER_ORDER = ("prapor", "therapist", "fence", "skier", "peacekeeper", "mechanic", "ragman", "jaeger", "ref",
+                "lightkeeper", "btr-driver")
+
+
+def _trader_rank(trader: dict) -> int:
+    name = trader.get("normalizedName")
+    return TRADER_ORDER.index(name) if name in TRADER_ORDER else len(TRADER_ORDER)
+
+
 def traders(lang: str | None = None) -> list:
-    """레벨 창에 보일 상인: 우리 아이템(총·부품·완성 총)을 팔거나 교환해 주는 상인만, dev 순서대로
+    """레벨 창에 보일 상인: 우리 아이템(총·부품·완성 총)을 팔거나 교환해 주는 상인만, 게임 아이콘 순서로
     (레프처럼 돈 판매는 없고 교환만 있는 상인도 들어감)"""
     data = _data()
     selling = {o.get("trader") for item in data["items"].values() for o in item.get("buyFromTrader") or ()
@@ -422,7 +432,9 @@ def traders(lang: str | None = None) -> list:
     selling |= {b.get("trader") for item_id, trades in (barter_index() or {}).items() if item_id in data["items"] for b in trades}
     names = tarkov_api.Translator("traders", lang)
     out = []
-    for tid, trader in tarkov_api.load("traders").items():
+    all_traders = tarkov_api.load("traders")
+    # sorted 는 같은 순위끼리 원래(dev) 순서를 지킴
+    for tid, trader in sorted(all_traders.items(), key=lambda kv: _trader_rank(kv[1])):
         if tid not in selling:
             continue
         levels = [lv for lv in trader.get("levels") or () if isinstance(lv, dict)]

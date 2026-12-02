@@ -98,7 +98,9 @@
   "levels": {
     "title": "My levels",
     "option": "{level} (player {player}+)",
-    "note": "Saved right away. Buy status updates instantly."
+    "note": "Saved right away. Buy status updates instantly.",
+    "tradersHead": "Trader loyalty levels",
+    "tradersHelp": "The level (1–4) on each trader's screen in game. Brackets show the player level it needs"
   },
   "build": {
     "back": "← Home",
