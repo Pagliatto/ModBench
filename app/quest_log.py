@@ -61,8 +61,6 @@ _cache_root = None
 _index_state = None
 _reading_lock = threading.Lock()
 _reading_progress = {"active": False, "done": 0, "total": 0, "started": 0.0}
-_revision_poll_lock = threading.Lock()
-_revision_snapshot = ""
 _LOG_TIME = re.compile(r"^(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(?:\.\d+)?)")
 _MODE_REQUEST = re.compile(r"https://(gw-pv[ep][^/.:]*)\.escapefromtarkov\.com(?::\d+)?(/client/[^\s|?]*)")
 SEALED_AFTER_NS = 3600 * 10**9
@@ -100,27 +98,6 @@ def _advance_log_reading():
         _reading_progress["done"] += 1
 
 
-def poll_log_rev():
-    """상태 요청에서는 디스크를 읽거나 색인 잠금을 기다리지 않고 마지막 값을 반환한다."""
-    def refresh():
-        global _revision_snapshot
-        try:
-            _revision_snapshot = log_rev()
-        except (OSError, settings.SettingsReadError):
-            # 일시적인 설정·폴더 접근 실패에는 마지막 확인값을 보존한다.
-            pass
-        finally:
-            _revision_poll_lock.release()
-
-    # 긴 첫 읽기 중에도 대기 스레드는 하나만 유지한다.
-    if _revision_poll_lock.acquire(blocking=False):
-        try:
-            threading.Thread(target=refresh, name="log-revision", daemon=True).start()
-        except RuntimeError:
-            _revision_poll_lock.release()
-    return _revision_snapshot
-
-
 class _FolderCache:
     def __init__(self):
         self.lock = threading.RLock()
@@ -148,8 +125,9 @@ class _IndexState:
         self.folders = {}
         self.active = {}
         self.sealed = {}
-        self.newest = None
-        self.revision_folder = None
+        self.newest = None  # 지금 게임이 쓰는 폴더 (_pick_newest)
+        self.last_write = {}  # 폴더 → 안의 로그 파일이 마지막으로 쓰인 시각 (이미 읽은 값)
+        self.fresh = set()  # 켜 둔 동안 새로 생긴 폴더 (게임을 새로 켬) → 처음 읽을 때 '쓰기 봄'으로 침
         self.sealed_events = []  # PvE (sealed_mode_events["pve"] 와 같은 목록)
         self.sealed_mode_events = {mode: [] for mode in GAME_MODES}
         self.sealed_prestige = None
@@ -338,6 +316,32 @@ def _index_worker(state):
         _revalidate_sealed(state)
 
 
+def _last_write(files) -> int:
+    """폴더 안 로그 파일 중 가장 최근에 쓰인 시각 (파일이 없으면 0)"""
+    return max((sig[0] for group in files for _, sig in group), default=0)
+
+
+def _guess_newest(last_write: dict):
+    """쓰기를 아직 못 봤을 때(켠 직후) 고르기: 파일이 가장 최근에 쓰인 폴더.
+    파일 시각이 '지금+5분'보다 미래인 폴더(시계를 앞으로 잘못 맞췄던 때 쓴 것)는 뺀다 (검수 26). 모두 미래면 그중 최근 것"""
+    limit = time.time_ns() + 300 * 10**9
+    present = {folder: when for folder, when in last_write.items() if when <= limit}
+    pool = present or last_write
+    return max(pool, key=pool.get, default=None)
+
+
+def _pick_newest(state, observed=()):
+    """지금 게임이 쓰는 폴더 = 실제로 새로 쓰인 것을 본 폴더 (RaidBriefer 지도 감시 2026-11-22 방식).
+    폴더 만든 시각은 쓰지 않음: 옛 폴더를 나중에 복사해 오면 그 복사본이 '최신'이 되어 진짜 폴더가 봉인됨.
+    파일 시각 값만으로도 고르지 않음: 미래 시각 폴더가 시간이 지나 '지금' 근처가 되면 다시 뽑힘 (검수 27).
+    그래서 한 번 고른 폴더는 다른 폴더에 쓰기(파일 시각 변화·켜 둔 동안 새 폴더)가 보일 때까지 그대로 둔다.
+    이미 읽은 파일 정보만 써서 디스크를 더 읽지 않는다 (로그 폴더가 수천 개여도 비용 그대로)"""
+    if observed:
+        state.newest = max(observed, key=lambda folder: state.last_write.get(folder, 0))
+    elif state.newest not in state.last_write:
+        state.newest = _guess_newest(state.last_write)
+
+
 def _log_folders():
     """루트 수정 시각이 같으면 활성 폴더만 반환한다. 호출자는 전역 잠금을 잡는다."""
     global _cache_root, _index_state
@@ -356,17 +360,14 @@ def _log_folders():
         state.root_complete = False
         return state
     if state.root_time != root_time or state.worker is None or not state.root_complete:
-        folders, newest, newest_time = {}, None, None
+        folders = {}
         try:
             with os.scandir(root) as entries:
                 for entry in entries:
                     if entry.name.lower().startswith("log_") and entry.is_dir():
                         folders[entry.path] = len(folders)
-                        created = entry.stat().st_ctime_ns
-                        if newest_time is None or created > newest_time:
-                            newest, newest_time = entry.path, created
         except FileNotFoundError:
-            folders, newest = {}, None
+            folders = {}
         except OSError:
             # 일시적인 읽기 실패는 이미 확인한 결과를 버리지 않고 다음 호출에 재시도한다.
             state.root_complete = False
@@ -374,8 +375,13 @@ def _log_folders():
         state.root_complete = True
         state.save_needed = state.worker is not None
         state.root_time = root_time
+        if state.worker is not None:
+            state.fresh.update(folder for folder in folders if folder not in state.folders)
+        state.fresh &= folders.keys()
         state.folders = folders
-        state.newest = newest
+        state.last_write = {folder: when for folder, when in state.last_write.items() if folder in folders}
+        if state.newest not in folders:
+            state.newest = None  # 다음 읽기에서 다시 고름
         with state.pending_lock:
             for folder in list(_folder_cache):
                 if folder not in folders:
@@ -385,30 +391,40 @@ def _log_folders():
             for folder in folders:
                 if folder not in state.sealed:
                     state.active[folder] = _folder_cache_for(folder)
-            if newest in state.sealed:
-                state.active[newest] = state.sealed.pop(newest)
         state.dirty = True
         if state.worker is None:
             saved = _read_index(root)
             state.save_needed = not saved
             # 두 번째 시작에도 파일 크기·mtime을 확인하여 폴더 mtime이 안 바뀐 덮어쓰기를 잡는다.
             # 이 확인도 읽는 중 안내에 개수가 나오게 진행 숫자를 올린다 (전에는 0 / 0 으로 멈춰 보였음)
-            # '읽는 중' 표시는 이 실제 확인 단계에서만 켠다. 상태 확인(log_rev)이 2초마다 부르는
-            # 짧은 목록 확인까지 켜면 안내 화면이 닫히지 않는다 (2026-11-21 시험: 2분 넘게 0/0)
+            # '읽는 중' 표시는 이 실제 확인 단계에서만 켠다. 짧은 목록 확인까지 켜면
+            # 안내 화면이 닫히지 않는다 (2026-11-21 시험: 2분 넘게 0/0)
             with _reading():
                 to_check = list(state.active.items())
                 with _reading_lock:
                     _reading_progress.update(done=0, total=len(to_check))
+                # 1) 저장본이 있는 폴더의 파일 정보를 읽고 2) 가장 최근에 쓰인 폴더를 고른 뒤
+                # 3) 그 폴더만 빼고 1시간 넘게 안 쓴 폴더를 저장본으로 되살림(봉인)
+                scanned = []
                 for folder, cache in to_check:
                     _advance_log_reading()
                     entry = saved.get(os.path.basename(folder))
-                    if entry is None or folder == newest:
+                    if entry is None:
                         continue
                     try:
                         files = _scan_folder_files(folder)
                         signature = _disk_signature(os.stat(folder).st_mtime_ns, files)
-                        old_enough = time.time_ns() - max((sig[0] for group in files for _, sig in group), default=0) > SEALED_AFTER_NS
-                        if old_enough and _restore_folder(cache, entry, signature, _file_signature(files[0])):
+                    except OSError:
+                        continue
+                    state.last_write[folder] = _last_write(files)
+                    scanned.append((folder, cache, entry, files, signature))
+                # 저장본 없는 폴더(지난번 뒤 새로 생긴 것)는 어차피 활성 → 여기서는 짐작만, 확정은 첫 읽기 뒤
+                guess = _guess_newest(state.last_write)
+                for folder, cache, entry, files, signature in scanned:
+                    if folder == guess or time.time_ns() - state.last_write[folder] <= SEALED_AFTER_NS:
+                        continue
+                    try:
+                        if _restore_folder(cache, entry, signature, _file_signature(files[0])):
                             state.sealed[folder] = state.active.pop(folder)
                     except OSError:
                         continue
@@ -690,6 +706,8 @@ def _refresh_index():
     state = _log_folders()
     with _reading_lock:
         _reading_progress.update(done=0, total=len(state.active))
+    ready = []  # 봉인 후보: 다 읽었고 1시간 넘게 안 쓴 폴더
+    observed = []  # 이번에 새로 쓰인 것을 본 폴더
     for folder, cache in list(state.active.items()):
         with cache.lock:
             try:
@@ -697,25 +715,42 @@ def _refresh_index():
                 files = _scan_folder_files(folder)
                 signature = _disk_signature(folder_time, files)
                 _refresh_folder(folder, cache, files, signature)
-                last_write = max((sig[0] for group in files for _, sig in group), default=0)
-                # 가장 최근 생성 폴더 제외 + 1시간 무기록 + 읽기 전후 폴더 시각 동일.
-                if (cache.complete and folder != state.newest
-                        and time.time_ns() - last_write > SEALED_AFTER_NS
-                        and os.stat(folder).st_mtime_ns == folder_time):
-                    cache.saved = _sealed_data(cache)
-                    cache.notifications.clear()
-                    cache.prestige_files.clear()
-                    cache.mode["tail"] = None
-                    with state.pending_lock:
-                        state.sealed[folder] = state.active.pop(folder)
-                    state.dirty = True
-                    state.save_needed = True
+                previous, state.last_write[folder] = state.last_write.get(folder), _last_write(files)
+                written = state.last_write[folder]
+                # 이미 알던 폴더의 파일 시각이 바뀜 = 실제 쓰기. 켜 둔 동안 새로 생긴 폴더는 지금 시각과 가까울(5분) 때만
+                # (옛 폴더를 켜 둔 동안 복사해 오면 파일 시각이 옛날이라 '쓰기'로 치지 않음)
+                if written and (previous is not None and previous != written
+                                or folder in state.fresh and abs(time.time_ns() - written) < 300 * 10**9):
+                    observed.append(folder)
+                if written:
+                    state.fresh.discard(folder)  # 빈 새 폴더는 파일이 생길 때까지 기다림
+                if cache.complete and time.time_ns() - state.last_write[folder] > SEALED_AFTER_NS:
+                    ready.append((folder, cache, folder_time))
             except OSError:
                 # 잠긴 파일은 저장·봉인하지 않고 다음 요청에서 다시 확인한다.
                 cache.complete = False
                 continue
             finally:
                 _advance_log_reading()
+    # 지금 게임이 쓰는 폴더(가장 최근에 쓰인 폴더)는 봉인하지 않음 + 읽기 전후 폴더 시각 동일.
+    _pick_newest(state, observed)
+    for folder, cache, folder_time in ready:
+        if folder == state.newest:
+            continue
+        with cache.lock:
+            try:
+                if os.stat(folder).st_mtime_ns != folder_time:
+                    continue
+            except OSError:
+                continue
+            cache.saved = _sealed_data(cache)
+            cache.notifications.clear()
+            cache.prestige_files.clear()
+            cache.mode["tail"] = None
+            with state.pending_lock:
+                state.sealed[folder] = state.active.pop(folder)
+            state.dirty = True
+            state.save_needed = True
     if state.dirty:
         _rebuild_aggregate(state)
     if state.save_needed:
@@ -875,33 +910,6 @@ def _read_notifications(log_file: str | Path, files: dict, signature):
                       offset=offset, last=last, signature=signature)
         files[log_file] = cached
     return cached["events"], cached["last"]
-
-
-def _newest_log_folder() -> str | None:
-    """가장 최근에 만들어진 로그 폴더 (게임을 켤 때마다 새 폴더가 생김)"""
-    newest, newest_time = None, None
-    try:
-        with os.scandir(settings.logs_dir()) as entries:
-            for entry in entries:
-                if entry.name.lower().startswith("log_") and entry.is_dir():
-                    created = entry.stat().st_ctime_ns
-                    if newest_time is None or created > newest_time:
-                        newest, newest_time = entry.path, created
-    except OSError:
-        return None
-    return newest
-
-
-def log_rev() -> str:
-    """맵 감시와 같은 활성 폴더의 알림 크기. 전체 색인 잠금을 기다리지 않는다."""
-    try:
-        newest = _newest_log_folder()
-        if newest is None:
-            return ""
-        size = sum(sig[1] for _, sig in _scan_folder_files(newest)[1])
-        return f"{os.path.basename(newest)}:{size}"
-    except OSError:
-        return _revision_snapshot  # 파일 잠금은 기록 삭제/새 revision으로 취급하지 않는다.
 
 
 def mode_reset(mode: str = "pve") -> datetime | None:
