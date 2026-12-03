@@ -7,7 +7,9 @@
 """
 
 import atexit
+import json
 import platform
+import re
 import secrets
 import threading
 import time
@@ -244,7 +246,12 @@ def api_settings():
         # 처음 설정을 마침 (그 모드). 데이터를 묻지 않음
         if body["setupDone"] not in settings.MODES:
             abort(400)
-        return jsonify(_levels_view(settings.update({"setupDone": body["setupDone"]})))
+        changes = {"setupDone": body["setupDone"]}
+        before = settings.load()
+        if not before["setupModes"] and not before["lastSeenVersion"]:
+            # 처음 설치한 사람: 이번 버전의 '새로 바뀐 점'은 띄우지 않음 (사용자 2026-12-03, 다음 업데이트부터)
+            changes["lastSeenVersion"] = PLAIN_VERSION
+        return jsonify(_levels_view(settings.update(changes)))
     lang = body.get("lang")
     if set(body) == {"lang"}:
         if not (isinstance(lang, str) and (lang == "" or lang in i18n.LANGS)):
@@ -376,6 +383,69 @@ def api_update_check():
         return jsonify({**current, "result": "ok" if ok else "failed"})
     finally:
         _manual_check_lock.release()
+
+
+# ---------- 업데이트 뒤 '새로 바뀐 점' 창·설정 업데이트 기록 (RaidBriefer 방식, data/release_notes.json) ----------
+
+PLAIN_VERSION = ".".join(str(n) for n in updater._ver(VERSION))  # "0.1.2-dev" → "0.1.2" (저장·비교용)
+HISTORY_MAX = 5  # 설정 '업데이트 기록'에 보여 줄 수 (더 옛 기록은 깃허브 배포 페이지)
+
+
+def _release_notes(lang: str) -> list[dict]:
+    """지금 버전까지의 바뀐 점을 새 버전부터 [{"version", "date", "lines"}]. 그 언어 줄이 없으면 en → ko.
+    파일이 없거나 망가졌으면 빈 목록 (창을 안 띄울 뿐, 프로그램은 그대로)"""
+    try:
+        data = json.loads((paths.DATA_DIR / "release_notes.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    if not isinstance(data, dict):
+        return []
+    result = []
+    for version, notes in data.items():
+        if not (settings.VERSION_TEXT.fullmatch(version) and isinstance(notes, dict)):
+            continue
+        if updater._ver(version) > updater._ver(VERSION):
+            continue
+        lines = []
+        for key in dict.fromkeys((lang, "en", "ko")):
+            values = notes.get(key)
+            if isinstance(values, list):
+                lines = [line.strip() for line in values if isinstance(line, str) and line.strip()]
+                if lines:
+                    break
+        if not lines:
+            continue
+        entry = {"version": version, "lines": lines}
+        if isinstance(notes.get("date"), str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", notes["date"]):
+            entry["date"] = notes["date"]
+        result.append(entry)
+    return sorted(result, key=lambda entry: updater._ver(entry["version"]), reverse=True)
+
+
+@app.route("/api/whats-new")
+def api_whats_new():
+    """show: 업데이트 뒤 처음 켰으면 True → versions(안 본 버전들, 새것부터)를 창으로.
+    처음 설치한 사람(처음 설정 전)은 안 띄움. 본 기록이 없는 옛 사용자(v0.1.1 이하에서 업데이트)는 지금 버전만"""
+    current = settings.load()
+    notes = _release_notes(_page_lang())
+    last_seen = current["lastSeenVersion"]
+    if last_seen:
+        versions = [entry for entry in notes if updater._ver(entry["version"]) > updater._ver(last_seen)]
+    elif current["setupModes"]:
+        versions = [entry for entry in notes if entry["version"] == PLAIN_VERSION]
+    else:
+        versions = []
+    return jsonify({"version": PLAIN_VERSION, "show": bool(versions), "versions": versions,
+                    "history": notes[:HISTORY_MAX]})
+
+
+@app.post("/api/whats-new/seen")
+def api_whats_new_seen():
+    """'새로 바뀐 점' 창을 닫음 → 지금 버전을 본 것으로 저장 (다음에 켤 때 다시 안 뜸)"""
+    if _json_body().get("version") != PLAIN_VERSION:
+        abort(400)
+    settings.update({"lastSeenVersion": PLAIN_VERSION})
+    return jsonify({"version": PLAIN_VERSION, "seen": True})
 
 
 @app.post("/api/mode")

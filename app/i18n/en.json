@@ -295,7 +295,9 @@
     "magazineKept": "Your current magazine is kept (it's a matter of taste)."
   },
   "update": {
-    "available": "Version v{latest} is out (you have v{current}).",
+    "available": "Version v{latest} is out",
+    "availableApply": "You have v{current} · Update now downloads it, swaps it in and restarts",
+    "availableDownload": "You have v{current} · Get the new version from the download page",
     "availableShort": "Version v{latest} is available.",
     "apply": "Update now",
     "download": "Download",
@@ -311,6 +313,14 @@
     "checkFailed": "Couldn't check for a new version (check your internet connection).",
     "check": "Check for updates",
     "noPackage": "Version v{latest} is listed but its download isn't ready yet. Check the download page."
+  },
+  "whatsNew": {
+    "title": "What's new in v{version}",
+    "earlier": "Show {n} earlier version(s)",
+    "ok": "OK",
+    "historyTitle": "Update history",
+    "historyHelp": "What changed in each version. Older notes are on the download page.",
+    "historyCurrent": "current"
   },
   "setup": {
     "title": "First-time setup",
