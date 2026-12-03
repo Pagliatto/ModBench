@@ -421,7 +421,8 @@ def _log_folders():
                 # 저장본 없는 폴더(지난번 뒤 새로 생긴 것)는 어차피 활성 → 여기서는 짐작만, 확정은 첫 읽기 뒤
                 guess = _guess_newest(state.last_write)
                 for folder, cache, entry, files, signature in scanned:
-                    if folder == guess or time.time_ns() - state.last_write[folder] <= SEALED_AFTER_NS:
+                    if (folder == guess or not state.last_write[folder]  # 빈 폴더는 되살리지 않음 (아래 봉인 조건과 같게)
+                            or time.time_ns() - state.last_write[folder] <= SEALED_AFTER_NS):
                         continue
                     try:
                         if _restore_folder(cache, entry, signature, _file_signature(files[0])):
@@ -724,7 +725,10 @@ def _refresh_index():
                     observed.append(folder)
                 if written:
                     state.fresh.discard(folder)  # 빈 새 폴더는 파일이 생길 때까지 기다림
-                if cache.complete and time.time_ns() - state.last_write[folder] > SEALED_AFTER_NS:
+                # 로그 파일이 아직 없는 빈 폴더(게임이 막 만든 폴더)는 첫 쓰기를 볼 때까지 봉인하지 않음.
+                # 켜 둔 동안 생긴 것만이 아니라 다시 켤 때 이미 있던 빈 폴더도 같음
+                if (cache.complete and written
+                        and time.time_ns() - written > SEALED_AFTER_NS):
                     ready.append((folder, cache, folder_time))
             except OSError:
                 # 잠긴 파일은 저장·봉인하지 않고 다음 요청에서 다시 확인한다.
@@ -734,6 +738,10 @@ def _refresh_index():
                 _advance_log_reading()
     # 지금 게임이 쓰는 폴더(가장 최근에 쓰인 폴더)는 봉인하지 않음 + 읽기 전후 폴더 시각 동일.
     _pick_newest(state, observed)
+    if state.newest in state.sealed:
+        # 고른 폴더가 봉인돼 있으면(예: 지금 폴더를 지워 1시간 쉰 폴더가 뽑힘) 다음 조회 첫머리에 다시 읽게 함
+        with state.pending_lock:
+            state.pending.add(state.newest)
     for folder, cache, folder_time in ready:
         if folder == state.newest:
             continue
