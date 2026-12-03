@@ -295,7 +295,9 @@
     "magazineKept": "탄창은 취향이라 지금 탄창 그대로 둬요."
   },
   "update": {
-    "available": "새 버전 v{latest} 이 나왔어요 (지금 v{current}).",
+    "available": "새 버전 v{latest} 이 나왔어요",
+    "availableApply": "지금 v{current} · [지금 업데이트]를 누르면 받아서 바꾸고 다시 켜져요",
+    "availableDownload": "지금 v{current} · 받기 페이지에서 새 버전을 받아 주세요",
     "availableShort": "새 버전 v{latest} 이 있어요.",
     "apply": "지금 업데이트",
     "download": "받으러 가기",
@@ -311,6 +313,14 @@
     "checkFailed": "새 버전을 확인하지 못했어요 (인터넷 연결을 확인해 주세요).",
     "check": "최신 버전 확인",
     "noPackage": "새 버전 v{latest} 이 있지만 아직 받을 파일이 없어요. 받기 페이지에서 확인해 주세요."
+  },
+  "whatsNew": {
+    "title": "v{version} 에서 바뀐 점",
+    "earlier": "이전 버전 {n}개 더 보기",
+    "ok": "확인",
+    "historyTitle": "업데이트 기록",
+    "historyHelp": "버전마다 바뀐 점이에요. 더 옛 기록은 배포 페이지에 있어요.",
+    "historyCurrent": "지금 버전"
   },
   "setup": {
     "title": "처음 설정",

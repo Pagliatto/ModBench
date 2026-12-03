@@ -13,6 +13,7 @@
                 → load() 등이 돌려주는 값의 playerLevel·traders 는 '지금 모드'의 것 (_view)
 - setupModes  : 처음 설정(캐릭터·상인 레벨)을 마친 모드 목록 (사용자 2026-12-01, RaidBriefer 처음 설정처럼)
 - lang        : 화면 언어 ("ko"·"en"). 비어 있으면 윈도우 언어를 따름 (i18n.current_lang)
+- lastSeenVersion : '새로 바뀐 점' 창을 마지막으로 본 버전 ("0.1.2"). 비어 있으면 아직 안 봄 (server.api_whats_new)
 
 - 파일이 없으면 기본값으로 시작
 - 내용이 망가졌으면(JSON·글자 깨짐) 원본 그대로 옆에 settings.broken-<시각>.json 으로 보관한 뒤 기본값 (데이터를 버리지 않는 쪽)
@@ -39,6 +40,7 @@ PART_FAVORITES_MAX = 3000  # 부품은 2,300개 정도
 MAX_LEVEL_GUARD = 1000  # 데이터가 없을 때 받아들이는 최대값 (이상한 숫자 거르기용)
 
 LANG_CODE = re.compile("[a-z]{2}")
+VERSION_TEXT = re.compile(r"\d{1,4}(\.\d{1,4}){1,3}")  # 버전 모양 "0.1.2" (lastSeenVersion)
 MODES = ("pve", "pvp", "season")
 BUILDS_MAX = 200
 BUILD_NAME_MAX = 40
@@ -108,6 +110,8 @@ def _clean(raw) -> dict:
         # 어떤 언어가 있는지는 i18n 이 앎 → 여기서는 모양만 (영문 소문자 2글자), 사전에 없는 언어면 i18n 이 윈도우 언어로
         "lang": raw["lang"] if isinstance(raw.get("lang"), str) and LANG_CODE.fullmatch(raw["lang"]) else "",
         "builds": _build_list(raw.get("builds")),
+        "lastSeenVersion": raw["lastSeenVersion"] if isinstance(raw.get("lastSeenVersion"), str)
+                           and VERSION_TEXT.fullmatch(raw["lastSeenVersion"]) else "",
     }
 
 
@@ -240,6 +244,8 @@ def update(changes: dict) -> dict:
             merged["lang"] = changes["lang"]
         if changes.get("setupDone") in MODES:
             merged["setupModes"] = [*current["setupModes"], changes["setupDone"]]
+        if "lastSeenVersion" in changes:
+            merged["lastSeenVersion"] = changes["lastSeenVersion"]
         cleaned = _clean(merged)
         _write(cleaned)
         return _view(cleaned)

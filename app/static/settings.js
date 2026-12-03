@@ -292,8 +292,12 @@ function renderAboutTab() {
   const actions = el("div", "set-actions");
   actions.append(linkButton(REPORT_DISCORD, t("alerts.discord"), "btn primary"), linkButton(REPORT_GITHUB, t("alerts.github")), copy, file);
   report.append(warn, actions, msg);
-  page.replaceChildren(version, report);
+  // 업데이트 기록: 버전마다 바뀐 점 (update.js drawUpdateHistory, data/release_notes.json)
+  const history = setSection(t("whatsNew.historyTitle"), t("whatsNew.historyHelp"));
+  history.append(el("div", "update-history"));
+  page.replaceChildren(version, report, history); // 기록은 길어질 수 있어 맨 아래 (신고 버튼이 밀려나지 않게)
   drawUpdateSettings(); // 새 버전·[최신 버전 확인] (update.js)
+  drawUpdateHistory();
 }
 
 // ---------- 시작 ----------

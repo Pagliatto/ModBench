@@ -48,7 +48,11 @@
   </header>
 
   <!-- 새 버전 안내 띠 (update.js, 서버 app/updater.py) -->
-  <div class="update-banner" id="updateBanner" role="status" hidden></div>
+  <div class="update-banner" id="updateBanner" role="status" hidden>
+    <span class="ub-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg></span>
+    <span class="ub-text"><b id="updateTitle"></b><span id="updateSub"></span></span>
+    <span class="ub-actions" id="updateActions"></span>
+  </div>
 
   <main id="home">
     <div class="home-top"><!-- 넓은 화면(FHD)에서는 최근 본 총·내 조립을 옆으로 나란히 -->
@@ -130,6 +134,13 @@
     <div class="set-head"><h2 id="setupTitle">{{ t('setup.title') }}</h2></div>
     <div class="set-item" id="setupBody"></div>
     <div class="setup-foot"><button type="button" class="btn primary" id="setupStart">{{ t('setup.start') }}</button></div>
+  </dialog>
+
+  <!-- 업데이트 뒤 처음 켤 때 '새로 바뀐 점' (update.js, 서버 /api/whats-new, data/release_notes.json) -->
+  <dialog class="settings setup whats-new" id="whatsNew" aria-labelledby="whatsNewTitle">
+    <div class="set-head"><h2 id="whatsNewTitle"></h2></div>
+    <div class="set-item" id="whatsNewBody"></div>
+    <div class="setup-foot"><button type="button" class="btn primary" id="whatsNewOk">{{ t('whatsNew.ok') }}</button></div>
   </dialog>
 
   <!-- 조건 맞춤 추천 창 (recommend.js, 서버 app/recommend.py) -->
