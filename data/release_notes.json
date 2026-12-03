@@ -1,5 +1,20 @@
 {
   "_about": "배포마다 '바뀐 점' (버전 → ko/en 줄 목록, 날짜). 디스코드 공지 카드(.github/scripts/discord_release.py)가 그대로 씀. 배포할 때 그 버전을 먼저 적고 태그를 붙임 (태그 시점 파일로 카드를 만듦)",
+  "0.1.1": {
+    "date": "2026-12-03",
+    "ko": [
+      "설정의 상인 레벨 칸에 이름(상인 레벨·우호도)과 도움말을 붙이고, 상인 순서를 게임 아이콘 순서와 맞췄어요",
+      "옛 로그 폴더를 복사해 오거나 게임이 새 로그 폴더를 막 만든 경우, 새로 끝낸 퀘스트가 최대 10분 늦게 보이던 문제를 고쳤어요",
+      "화면 배율이 다른 모니터를 함께 쓰거나 모니터를 뺀 뒤에도 창이 화면 안에 알맞은 크기로 떠요",
+      "저장소가 QuinniLab/ModBench 로 옮겨졌어요 (프로그램 안 링크·업데이트 확인도 새 주소로)"
+    ],
+    "en": [
+      "Settings: the trader level section now has a heading (trader level, loyalty) and help text, and traders are listed in the same order as the game icons",
+      "Fixed newly finished quests showing up to 10 minutes late after copying in an old log folder or when the game had just created a new log folder",
+      "The window now opens on screen at a fitting size with monitors that use different display scaling, or after a monitor is unplugged",
+      "The project moved to QuinniLab/ModBench (links and update checks in the app use the new address)"
+    ]
+  },
   "0.1.0": {
     "date": "2026-12-02",
     "heading_ko": "주요 기능",
