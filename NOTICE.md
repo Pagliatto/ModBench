@@ -16,6 +16,7 @@ belong to Battlestate Games Limited.
 | 게임 로그 읽기 (`app/quest_log.py`, `app/log_tail.py`) | **MIT** — RaidBriefer(같은 작성자)에서 가져옴 |
 | 위키 보정 (`data/corrections.json`) | **CC BY-NC-SA 3.0** — 공식 위키에서 확인한 사실(인레이드에서 구하는 곳 등), 항목마다 출처 링크와 확인 날짜 |
 | 로고·아이콘 (`docs/logo/`, `app/static/icons/`) | MIT (이 프로젝트에서 만든 것) |
+| 퀴니 캐릭터 그림 (`docs/quinni/`) | **MIT 아님** — 저작권 QuinniLab. AI 도구(Illustrious-XL + 자체 LoRA)로 그림. 다른 곳에 쓰려면 허락 필요 |
 
 ## 사용하는 외부 자료
 

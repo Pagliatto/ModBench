@@ -3,7 +3,10 @@
 </p>
 
 <p align="center">
-  <img src="docs/logo/ModBench-horizontal.png" alt="ModBench" width="560">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/logo/ModBench-horizontal.png">
+    <img src="docs/logo/ModBench-horizontal-light.png" alt="ModBench" width="560">
+  </picture>
 </p>
 
 <p align="center">
@@ -12,9 +15,20 @@
 </p>
 
 <p align="center">
+  <img src="docs/quinni/quinni-avatar.png" alt="Quinni" width="40" align="absmiddle">
+  <i>"Hi, I'm Quinni! Try every part on first — your roubles will thank you. ✨"</i>
+</p>
+
+<p align="center">
   <a href="https://github.com/QuinniLab/ModBench/releases/latest"><b>⬇ Download the latest version (Windows)</b></a>
   &nbsp;·&nbsp; <a href="#install">How to install</a>
   &nbsp;·&nbsp; <a href="https://discord.gg/8MYr8QABYU">💬 Discord</a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/QuinniLab/ModBench/releases/latest"><img src="https://img.shields.io/github/v/release/QuinniLab/ModBench?label=version&color=72E4D3" alt="Latest version"></a>
+  <a href="https://github.com/QuinniLab/ModBench/releases"><img src="https://img.shields.io/github/downloads/QuinniLab/ModBench/total?color=72E4D3" alt="Downloads"></a>
+  <a href="https://discord.gg/8MYr8QABYU"><img src="https://img.shields.io/badge/Discord-join-72E4D3?logo=discord&logoColor=white" alt="Discord"></a>
 </p>
 
 > ModBench is an **unofficial** fan-made tool. It is not affiliated with or endorsed by Battlestate Games (BSG).
@@ -27,7 +41,9 @@
 |:---:|:---:|
 | <img src="docs/screenshots/en/home.png" width="420"> | <img src="docs/screenshots/en/recommend.png" width="420"> |
 
-## What it does
+## 🔧 What it does
+
+<img src="docs/quinni/quinni-rifle.png" alt="Quinni holding a rifle" width="110" align="right">
 
 - **Fit parts slot by slot** and see **ergonomics, recoil and weight** change right away.
 - **Can you buy it now?** Every part shows the trader and level, the Flea Market, a barter or a quest unlock, plus the cheapest price and your build's total.
@@ -96,3 +112,11 @@ ModBench only uses:
 - Full credits and licenses are in [NOTICE.md](NOTICE.md).
 
 "Escape from Tarkov", in-game names and item images are the property of Battlestate Games Limited.
+
+---
+
+<p align="center">
+  <img src="docs/quinni/quinni-wave.png" alt="Quinni waving" width="120"><br>
+  <i>"Happy building — show me your best build on Discord! 👋"</i><br>
+  <sub>Quinni is QuinniLab's original character, drawn with AI tools. The character art is not covered by the MIT license.</sub>
+</p>
