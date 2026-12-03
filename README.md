@@ -12,7 +12,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Pagliatto/ModBench/releases/latest"><b>⬇ Download the latest version (Windows)</b></a>
+  <a href="https://github.com/QuinniLab/ModBench/releases/latest"><b>⬇ Download the latest version (Windows)</b></a>
   &nbsp;·&nbsp; <a href="#install">How to install</a>
   &nbsp;·&nbsp; <a href="https://discord.gg/8MYr8QABYU">💬 Discord</a>
 </p>
@@ -73,7 +73,7 @@ ModBench only uses:
 
 ## Install
 
-1. Open the **[latest release](https://github.com/Pagliatto/ModBench/releases/latest)** and download **`ModBench-vX.Y.Z-windows.zip`**.
+1. Open the **[latest release](https://github.com/QuinniLab/ModBench/releases/latest)** and download **`ModBench-vX.Y.Z-windows.zip`**.
 2. **Extract it** anywhere you like. Don't run it from inside the zip, or your builds won't be saved.
 3. Run **`ModBench.exe`** in the folder.
 

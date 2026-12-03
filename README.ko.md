@@ -12,7 +12,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Pagliatto/ModBench/releases/latest"><b>⬇ 최신 버전 받기 (Windows)</b></a>
+  <a href="https://github.com/QuinniLab/ModBench/releases/latest"><b>⬇ 최신 버전 받기 (Windows)</b></a>
   &nbsp;·&nbsp; <a href="#설치">설치 방법</a>
   &nbsp;·&nbsp; <a href="https://discord.gg/8MYr8QABYU">💬 디스코드</a>
 </p>
@@ -73,7 +73,7 @@ ModBench 가 쓰는 것은 이것뿐이에요:
 
 ## 설치
 
-1. **[최신 배포](https://github.com/Pagliatto/ModBench/releases/latest)** 에서 **`ModBench-vX.Y.Z-windows.zip`** 을 받아요.
+1. **[최신 배포](https://github.com/QuinniLab/ModBench/releases/latest)** 에서 **`ModBench-vX.Y.Z-windows.zip`** 을 받아요.
 2. 원하는 곳에 **압축을 풀어요**. 압축 파일 안에서 바로 실행하면 조립이 저장되지 않아요.
 3. 폴더 안의 **`ModBench.exe`** 를 실행해요.
 

@@ -25,8 +25,11 @@ import requests
 from app import paths
 from app.version import VERSION
 
-REPO = "Pagliatto/ModBench"
-API = os.environ.get("MODBENCH_UPDATE_API", f"https://api.github.com/repos/{REPO}/releases/latest")
+REPO = "QuinniLab/ModBench"  # 받기 페이지 링크용 (사람이 보는 주소)
+# 업데이트 확인은 저장소 이름 대신 저장소 번호로: 이름을 바꾸거나 남이 옛 이름을 가져가도 늘 이 저장소에 물어봄
+# (gh api repos/QuinniLab/ModBench --jq .id. 저장소를 지우고 다시 만들면 번호가 바뀌므로 그때는 여기를 고침)
+REPO_ID = 1478054708
+API = os.environ.get("MODBENCH_UPDATE_API", f"https://api.github.com/repositories/{REPO_ID}/releases/latest")
 ASSET_VERSIONED = re.compile(r"^ModBench-v[\d.]+-windows\.zip$")  # 배포 파일 이름 (버전 포함)
 WORK_DIR = paths.HOME_DIR / "_update"  # 받은 파일·예전 파일 백업 (끝나면 지움). 같은 드라이브라 옮기기가 빠름
 HELPER = paths.BUNDLE_DIR / "app" / "update_helper.cmd"
