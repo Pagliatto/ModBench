@@ -12,7 +12,9 @@ r"""오래 켜 두는 시험 (soak, RaidBriefer tools/soak_check.py 방식을 Mo
 - 화면은 tools/soak_driver.mjs (Node 22 + Microsoft Edge, 화면 없이) 가 사람처럼 누름:
   홈 → 총 열기 → 부품 바꾸기·사진 크게·구하는 법 팝업 → 추천 만들기·적용 → 저장·코드 불러오기 → 모드 바꾸기 → 설정 창 → 홈 검색
 - 바퀴마다 잼: 화면 메모리(JS heap, 쓰레기 치운 뒤)·DOM 수·서버 메모리(RSS)·서버 스레드 수·바퀴 시간·화면 오류·🔔 알림
-- 끝에 판정: 앞 1/3 과 뒤 1/3 의 가운데 값 비교 (계속 늘면 새는 곳), 오류 0개
+- 끝에 판정: 마지막 5바퀴 가운데 값이 그 전 최고값 이하 = 오르다 멈춤 → 통과,
+  넘으면 계속 오름 → 확인 필요. 서버 메모리 300MB 넘음·오류 1개라도 → 확인 필요
+- 지난 기록 다시 판정: --judge build\soak\<시각>\rounds.json (메모리만, 오류는 그때 summary.txt)
 
 결과: build/soak/<시각>/ (rounds.json, summary.txt). 다운로드·설치는 하지 않음 (Node·Edge 가 없으면 안내만)
 """
@@ -118,25 +120,34 @@ def start_server(work: Path, check_minutes: float):
     return srv, calls
 
 
+LAST = 5          # 마지막 몇 바퀴를 볼지
+RSS_LIMIT = 300   # 서버 메모리가 한 번이라도 이걸 넘으면 실패 (MB)
+# 이만큼은 흔들림으로 봄 (--quick 은 비교할 앞 바퀴가 3개뿐이라 0.1MB 차이에도 걸렸음)
+NOISE = {"heapMB": 0.5, "nodes": 100, "rssMB": 5.0, "threads": 0, "ms": 500}
+
+
 def summarize(rows: list, errors: list) -> tuple[str, bool]:
-    """앞 1/3 과 뒤 1/3 의 가운데 값 비교. 늘어난 양이 크면 경고"""
+    """판정: 오르다 멈추면 통과, 계속 오르면 실패.
+    마지막 LAST 바퀴의 가운데 값이 그 전 바퀴들(예열 제외)의 최고값 이하면 OK.
+    계단처럼 올랐다가 머물거나 내려오는 것은 통과 (화면·데이터 캐시가 한 번 차는 것)"""
     lines, ok = [], True
     n = len(rows)
-    third = max(1, n // 3)
-    warm = 2 if n > 6 else 0  # 처음 2바퀴는 화면 캐시가 차는 중이라 뺌
-
-    def mid(key, part):
-        return statistics.median(r[key] for r in part)
-
-    head, tail = rows[warm:warm + third], rows[-third:]
-    limits = {"heapMB": (15, 3.0), "nodes": (15, 300), "rssMB": (15, 25.0), "threads": (0, 3), "ms": (50, 2000)}
-    lines.append(f"바퀴 {n}개 (처음 {warm}개는 예열로 빼고 비교)")
-    for key, (pct, abs_) in limits.items():
-        a, b = mid(key, head), mid(key, tail)
-        grow = b - a
-        bad = grow > abs_ and (a == 0 or grow / a * 100 > pct)
-        ok &= not bad
-        lines.append(f"  {key:8} 앞 {a:10.1f} → 뒤 {b:10.1f}  ({grow:+.1f}) {'⚠ 계속 늘어남' if bad else 'OK'}")
+    warm = 2 if n > LAST + 3 else 0  # 처음 2바퀴는 화면 캐시가 차는 중이라 뺌
+    before, last = rows[warm:-LAST], rows[-LAST:]
+    if not before:
+        lines.append(f"바퀴 {n}개: 비교하려면 {LAST + 1}바퀴 이상 필요 (오류만 봄)")
+    else:
+        lines.append(f"바퀴 {n}개: 마지막 {len(last)}바퀴 가운데 값 vs 그 전 {len(before)}바퀴 최고값 (처음 {warm}개는 예열로 뺌)")
+        for key, noise in NOISE.items():
+            top = max(r[key] for r in before)
+            mid = statistics.median(r[key] for r in last)
+            bad = mid > top + noise
+            ok &= not bad
+            lines.append(f"  {key:8} 전 최고 {top:10.1f}  마지막 가운데 {mid:10.1f}  {'⚠ 계속 오름' if bad else 'OK'}")
+    peak = max(r["rssMB"] for r in rows)
+    over = peak > RSS_LIMIT
+    ok &= not over
+    lines.append(f"  서버 메모리 최고 {peak:.1f}MB (한계 {RSS_LIMIT}MB) {'⚠ 넘음' if over else 'OK'}")
     if errors:
         ok = False
         lines.append(f"  화면·서버 오류 {len(errors)}개:")
@@ -153,7 +164,12 @@ def main() -> None:
     ap.add_argument("--pause", type=int, default=60, help="바퀴 사이 쉬는 초 (화면이 5초마다 묻는 길·한 시간마다 확인 길을 지나가게)")
     ap.add_argument("--quick", action="store_true", help="10바퀴, 쉬지 않음")
     ap.add_argument("--real-logs", action="store_true", help="이 PC 의 게임 로그를 읽기만 함 (기본은 빈 폴더)")
+    ap.add_argument("--judge", type=Path, help="시험은 하지 않고 지난 rounds.json 을 지금 기준으로 다시 판정")
     args = ap.parse_args()
+    if args.judge:
+        text, ok = summarize(json.loads(args.judge.read_text(encoding="utf-8")), [])
+        print(text + "\n(오류 수는 이 기록에 없음: 같은 폴더 summary.txt 를 보세요)")
+        sys.exit(0 if ok else 1)
     if args.quick:
         args.rounds, args.pause = 10, 0
     if not EDGE.exists():
