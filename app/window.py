@@ -192,8 +192,8 @@ def _fit(rect: tuple, monitors: list) -> tuple:
 
 
 def _fit_on_screen(window) -> None:
-    """창이 뜬 뒤·최대화를 푼 뒤: 화면 밖에 있거나(모니터를 뺀 뒤 옛 위치) 작업 영역보다 크면 그 모니터 안으로
-    (실제 픽셀로 직접 잼). 최대화·최소화 창은 Windows 가 알아서 맞추므로 그대로"""
+    """창이 뜬 뒤·최대화를 푼 뒤: 화면 밖에 있거나(모니터를 뺀 뒤 옛 위치) 작업 영역보다 크면 그 모니터 안으로 (실제 픽셀로 직접 잼)
+    RaidBriefer window.py 와 같은 코드 (RB 717e000, MB 검수 30·31·32)"""
     try:
         import ctypes
         from ctypes import wintypes
@@ -201,15 +201,16 @@ def _fit_on_screen(window) -> None:
         user32 = ctypes.windll.user32
         hwnd = ctypes.c_void_p(window.native.Handle.ToInt64())
         if user32.IsZoomed(hwnd) or user32.IsIconic(hwnd):
-            return
+            return  # 최대화·최소화 창은 Windows 가 알아서 맞춤
         monitors = _monitors()
         if not monitors:
             return
         # 실제 픽셀로 잴 수 없는 옛 Windows(10 1607 미만)도 그대로 맞춤: 창·모니터를 같은 좌표(그 Windows 기본)로 재므로
-        # 서로 맞음. 위치는 뜬 뒤에만 고치므로 여기서 그만두면 화면 밖에 남음 (검수 30)
+        # 서로 맞음. 위치는 뜬 뒤에만 고치므로 여기서 그만두면 화면 밖에 남음
         with _physical_pixels():
             # 옮긴 뒤 다시 재서 확인 (다른 모니터로 옮길 때는 ① 위치만 옮겨 배율을 맞춘 뒤 ② 그 모니터에서 크기를 맞춤.
-            # 창은 '시스템 배율' 방식이라 배율 다른 모니터에서는 Windows 가 좌표를 바꿔 한 번에 안 맞을 수 있음)
+            # 배율 다른 모니터에서는 Windows 가 크기를 바꿔 한 번에 안 맞을 수 있음)
+            tried = None  # 이미 해 본 크기 (같은 크기를 또 시도하며 맴돌지 않게)
             for _step in range(4):
                 outer = wintypes.RECT()
                 if not user32.GetWindowRect(hwnd, ctypes.byref(outer)):
@@ -231,12 +232,16 @@ def _fit_on_screen(window) -> None:
                     continue
                 w = fitted[2] - fitted[0] + pad[0] + pad[2]
                 h = fitted[3] - fitted[1] + pad[1] + pad[3]
-                if (w, h) != (outer.right - outer.left, outer.bottom - outer.top):
+                if (w, h) != (outer.right - outer.left, outer.bottom - outer.top) and tried != (w, h):
                     # 크기 먼저 (제자리에서): 위치와 같이 바꾸면 창 바깥 여백이 옆 모니터에 걸쳐
                     # Windows 가 옆 모니터 배율로 크기를 바꿔 버림 (배율 다른 두 모니터에서 실제로 봄)
+                    tried = (w, h)
                     user32.SetWindowPos(hwnd, None, 0, 0, w, h, 0x0002 | 0x0004 | 0x0010)  # NOMOVE
-                else:
+                elif (x, y) != (outer.left, outer.top):
+                    # 같은 크기를 한 번 해 봤는데 안 바뀜(창 최소 크기에 막힘 등) → 크기는 두고 위치라도 맞춤 (RB 검수 135)
                     user32.SetWindowPos(hwnd, None, x, y, 0, 0, 0x0001 | 0x0004 | 0x0010)  # NOSIZE
+                else:
+                    return  # 더 할 수 있는 것 없음
     except Exception:
         pass  # 못 옮겨도 프로그램 사용에는 문제없음 (Windows 가 정한 자리에 뜸)
 
