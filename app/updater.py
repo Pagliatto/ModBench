@@ -25,7 +25,7 @@ import requests
 from app import paths
 from app.version import VERSION
 
-REPO = "Pagliatto/ModBench"
+REPO = "QuinniLab/ModBench"
 API = os.environ.get("MODBENCH_UPDATE_API", f"https://api.github.com/repos/{REPO}/releases/latest")
 ASSET_VERSIONED = re.compile(r"^ModBench-v[\d.]+-windows\.zip$")  # 배포 파일 이름 (버전 포함)
 WORK_DIR = paths.HOME_DIR / "_update"  # 받은 파일·예전 파일 백업 (끝나면 지움). 같은 드라이브라 옮기기가 빠름

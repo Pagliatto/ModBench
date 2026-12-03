@@ -38,7 +38,7 @@ README_TXT = """ModBench — Escape from Tarkov 비공식 총기 모딩 미리 �
 새 버전으로 바꿀 때: 새 폴더의 내용을 덮어쓰되 user_data 폴더는 그대로 두세요.
 끝낸 퀘스트는 게임 로그 파일을 읽기만 해요 (게임 메모리·파일은 건드리지 않아요).
 
-설명·문제 신고: https://github.com/Pagliatto/ModBench  (디스코드: 프로그램 안 🔔 알림함)
+설명·문제 신고: https://github.com/QuinniLab/ModBench  (디스코드: 프로그램 안 🔔 알림함)
 비공식 팬 도구이며 Battlestate Games 와 관련이 없습니다.
 
 --- English ---
@@ -50,7 +50,7 @@ Run: double-click ModBench.exe.
 Records: the user_data folder in this folder (settings and saved builds; move the whole folder to keep them).
 Updating: copy the new files over this folder but keep the user_data folder.
 Finished quests are read from the game's log files only (no game memory or game files are touched).
-Info and bug reports: https://github.com/Pagliatto/ModBench  (Discord: the bell icon in the program)
+Info and bug reports: https://github.com/QuinniLab/ModBench  (Discord: the bell icon in the program)
 Unofficial fan tool, not affiliated with Battlestate Games.
 """
 
@@ -63,11 +63,11 @@ def version_file(version: str) -> Path:
   ffi=FixedFileInfo(filevers={tuple(nums)}, prodvers={tuple(nums)}, mask=0x3f, flags=0x0, OS=0x40004, fileType=0x1, subtype=0x0, date=(0, 0)),
   kids=[
     StringFileInfo([StringTable('040904B0', [
-      StringStruct('CompanyName', 'Pagliatto'),
+      StringStruct('CompanyName', 'QuinniLab'),
       StringStruct('FileDescription', 'ModBench {version} - Escape from Tarkov weapon modding planner (unofficial)'),
       StringStruct('FileVersion', '{version}'),
       StringStruct('InternalName', 'ModBench'),
-      StringStruct('LegalCopyright', 'MIT License - github.com/Pagliatto/ModBench'),
+      StringStruct('LegalCopyright', 'MIT License - github.com/QuinniLab/ModBench'),
       StringStruct('OriginalFilename', 'ModBench.exe'),
       StringStruct('ProductName', 'ModBench'),
       StringStruct('ProductVersion', '{version}')])]),

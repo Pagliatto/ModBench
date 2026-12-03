@@ -2,7 +2,7 @@
 // 탭: 내 진행(캐릭터·상인 레벨, 끝낸 퀘스트·게임 폴더) / 일반(언어) / 정보·신고(버전, 문제 신고)
 // 화면 글자는 모두 t("…") 사전으로. state·api·el 은 home.js 것을 씀
 
-const REPO_URL = "https://github.com/Pagliatto/ModBench";
+const REPO_URL = "https://github.com/QuinniLab/ModBench";
 const RELEASES_URL = REPO_URL + "/releases";
 const REOPEN_KEY = "modbench.settingsTab"; // 언어를 바꿔 화면을 다시 불러온 뒤 설정 창을 그 탭으로 다시 염
 

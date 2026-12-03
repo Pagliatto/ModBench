@@ -3,7 +3,7 @@
 // 신고 내용(내용 복사)은 설정 '정보·신고' 탭과 같이 씀: reportText()
 // state·api·el 은 home.js 것을 씀
 
-const REPORT_GITHUB = "https://github.com/Pagliatto/ModBench/issues/new/choose"; // 신고 양식 고르는 곳 (.github/ISSUE_TEMPLATE)
+const REPORT_GITHUB = "https://github.com/QuinniLab/ModBench/issues/new/choose"; // 신고 양식 고르는 곳 (.github/ISSUE_TEMPLATE)
 const REPORT_DISCORD = "https://discord.gg/8MYr8QABYU"; // RaidBriefer 와 같은 서버, ModBench 채널 (공개 초대 링크, 비밀 아님)
 
 let alertsData = { codes: [], errors: [] };
