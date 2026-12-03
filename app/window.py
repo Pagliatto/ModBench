@@ -65,8 +65,9 @@ def _whole(value, low: int, high: int):
 
 
 def _monitors() -> list:
-    """모니터마다 작업 영역(작업 표시줄 뺀 곳)을 논리 픽셀 (왼, 위, 오른, 아래) 로. 주 모니터가 맨 앞. 못 재면 []
-    잠깐 '실제 픽셀로 재기'(이 스레드만, 끝나면 되돌림)로 잰 뒤 그 모니터의 화면 배율로 나눔 (모니터마다 배율이 다를 수 있음)"""
+    """모니터마다 (작업 영역(작업 표시줄 뺀 곳) 실제 픽셀 (왼, 위, 오른, 아래), 화면 배율). 주 모니터가 맨 앞. 못 재면 []
+    잠깐 '실제 픽셀로 재기'(이 스레드만, 끝나면 되돌림). 실제 픽셀은 모니터끼리 겹치지 않음
+    (배율로 나눈 좌표는 배율이 다른 모니터끼리 겹치거나 틈이 생겨서 위치 판단에 쓰지 않음, RaidBriefer 검수 133)"""
     try:
         import ctypes
         from ctypes import wintypes
@@ -81,87 +82,163 @@ def _monitors() -> list:
             dpi_for = ctypes.windll.shcore.GetDpiForMonitor  # Windows 8.1 이상
         except Exception:
             dpi_for = None
-        set_ctx = getattr(user32, "SetThreadDpiAwarenessContext", None)  # Windows 10 1607 이상
-        old = None
-        if set_ctx is not None:
-            set_ctx.argtypes = [ctypes.c_void_p]
-            set_ctx.restype = ctypes.c_void_p
-            old = set_ctx(ctypes.c_void_p(-4))  # PER_MONITOR_AWARE_V2
         found = []
-        try:
-            proc = ctypes.WINFUNCTYPE(ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p, ctypes.POINTER(wintypes.RECT), ctypes.c_void_p)
+        with _physical_pixels() as aware:
+            proc = ctypes.WINFUNCTYPE(ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p,
+                                      ctypes.POINTER(wintypes.RECT), ctypes.c_void_p)
 
             def each(handle, _dc, _rect, _data):
                 info = MonitorInfo()
                 info.cbSize = ctypes.sizeof(MonitorInfo)
                 if user32.GetMonitorInfoW(ctypes.c_void_p(handle), ctypes.byref(info)):
                     dpi_x, dpi_y = wintypes.UINT(96), wintypes.UINT(96)
-                    if dpi_for is not None and set_ctx is not None:
+                    if dpi_for is not None and aware:
                         dpi_for(ctypes.c_void_p(handle), 0, ctypes.byref(dpi_x), ctypes.byref(dpi_y))
-                    scale = max(dpi_x.value, 96) / 96
                     r = info.rcWork
-                    found.append((bool(info.dwFlags & 1),
-                                  (int(r.left / scale), int(r.top / scale), int(r.right / scale), int(r.bottom / scale))))
+                    found.append((bool(info.dwFlags & 1), (r.left, r.top, r.right, r.bottom), max(dpi_x.value, 96) / 96))
                 return 1
 
             user32.EnumDisplayMonitors.argtypes = [ctypes.c_void_p, ctypes.c_void_p, proc, ctypes.c_void_p]
             user32.EnumDisplayMonitors(None, None, proc(each), None)
-        finally:
-            if old:
-                set_ctx(ctypes.c_void_p(old))
-        areas = [rect for _primary, rect in sorted(found, key=lambda m: not m[0])
-                 if rect[2] - rect[0] >= 200 and rect[3] - rect[1] >= 200]
-        return areas
+        return [(work, scale) for _primary, work, scale in sorted(found, key=lambda m: not m[0])
+                if (work[2] - work[0]) / scale >= 200 and (work[3] - work[1]) / scale >= 200]
     except Exception:
         return []
 
 
-def _place(monitors: list, x, y):
-    """창 머리(왼쪽 위 100×40)가 들어 있는 모니터의 작업 영역. 어느 모니터에도 없으면 None (모니터 사이 빈 곳 포함)"""
-    for left, top, right, bottom in monitors:
-        if left <= x and x + 100 <= right and top <= y and y + 40 <= bottom:
-            return (left, top, right, bottom)
-    return None
+class _physical_pixels:
+    """with 안에서만 이 스레드를 '실제 픽셀로 재기'로 (Windows 10 1607 이상). 끝나면 꼭 되돌림. 값: 바꿨는지"""
+
+    def __enter__(self):
+        self.old = None
+        try:
+            import ctypes
+
+            set_ctx = getattr(ctypes.windll.user32, "SetThreadDpiAwarenessContext", None)
+            if set_ctx is not None:
+                set_ctx.argtypes = [ctypes.c_void_p]
+                set_ctx.restype = ctypes.c_void_p
+                self.set_ctx = set_ctx
+                self.old = set_ctx(ctypes.c_void_p(-4))  # PER_MONITOR_AWARE_V2
+        except Exception:
+            self.old = None
+        return bool(self.old)
+
+    def __exit__(self, *_):
+        if self.old:
+            self.set_ctx(self.old)
+        return False
 
 
-def _sizes(area) -> tuple:
-    """(기본 크기, 최소 크기): 그 모니터 작업 영역보다 크지 않게 (배율 150% FHD 노트북 = 논리 1280×약 690)"""
-    if not area:
+def _logical(monitor) -> tuple:
+    """그 모니터 작업 영역의 논리 크기 (가로, 세로)"""
+    (left, top, right, bottom), scale = monitor
+    return int((right - left) / scale), int((bottom - top) / scale)
+
+
+def _limits(monitors: list) -> tuple:
+    """(기본 크기, 최소 크기). 기본은 주 모니터보다 크지 않게, 최소는 가장 작은 모니터보다 크지 않게
+    (배율 150% FHD 노트북 = 논리 1280×약 690. 창이 어느 모니터에 뜰지는 뜬 뒤에야 확실히 알 수 있어서
+    어느 모니터에서도 되는 값으로, RaidBriefer 검수 133)"""
+    if not monitors:
         return DEFAULT_SIZE, MIN_SIZE
-    ww, wh = area[2] - area[0], area[3] - area[1]
-    return (min(DEFAULT_SIZE[0], ww), min(DEFAULT_SIZE[1], wh)), (min(MIN_SIZE[0], ww), min(MIN_SIZE[1], wh))
+    pw, ph = _logical(monitors[0])
+    sizes = [_logical(m) for m in monitors]
+    small_w, small_h = min(w for w, _h in sizes), min(h for _w, h in sizes)
+    return (min(DEFAULT_SIZE[0], pw), min(DEFAULT_SIZE[1], ph)), (min(MIN_SIZE[0], small_w), min(MIN_SIZE[1], small_h))
 
 
 def _load_geometry(monitors: list | None = None) -> tuple:
     """(창 크기·위치·최대화, 최소 크기). 파일이 없거나 망가져도 절대 오류를 내지 않고 기본(주 모니터, 최대화)으로.
-    저장된 위치가 들어 있는 모니터에 맞춰 크기를 줄이고, 어느 모니터에도 없으면 위치를 버림 (모니터를 빼거나 바꾼 경우)"""
-    monitors = monitors or []
-    primary = monitors[0] if monitors else None
-    default_size, min_size = _sizes(primary)
+    위치가 화면 밖이거나(모니터를 빼거나 바꾼 경우) 창이 모니터보다 크면 창이 뜬 뒤 _fit_on_screen 이 화면 안으로 옮김"""
+    default_size, min_size = _limits(monitors or [])
     default = {"width": default_size[0], "height": default_size[1], "maximized": True}  # 처음·옛 반쪽 크기 기록이면 화면 가득
     try:
         saved = json.loads(WINDOW_FILE.read_text(encoding="utf-8"))
         if not isinstance(saved, dict):
             return default, min_size
-        x = _whole(saved.get("x"), -20000, 20000)
-        y = _whole(saved.get("y"), -20000, 20000)
-        area = _place(monitors, x, y) if monitors and x is not None and y is not None else None
-        if monitors and area is None:
-            x = y = None  # 화면 밖 위치는 버림 → 주 모니터에
-        area = area or primary
-        default_size, min_size = _sizes(area)
-        w = _whole(saved.get("width"), min_size[0], 20000)  # 그 모니터의 최소 (배율 150% 면 높이 688 도 정상)
+        w = _whole(saved.get("width"), min_size[0], 20000)  # 배율 150% 노트북이면 높이 688 도 정상
         h = _whole(saved.get("height"), min_size[1], 20000)
         if w is None or h is None:
             return default, min_size
-        if area:
-            w, h = min(w, area[2] - area[0]), min(h, area[3] - area[1])
         geo = {"width": w, "height": h, "maximized": saved.get("maximized") is True}
+        # 아주 이상한 위치만 여기서 버림 (모니터를 뺀 경우 등은 뜬 뒤 옮김)
+        x = _whole(saved.get("x"), -20000, 20000)
+        y = _whole(saved.get("y"), -20000, 20000)
         if x is not None and y is not None:
             geo.update(x=x, y=y)
         return geo, min_size
     except Exception:
         return default, min_size
+
+
+def _fit(rect: tuple, monitors: list) -> tuple:
+    """창의 보이는 테두리 (왼, 위, 오른, 아래, 실제 픽셀) → (화면 안에 들어오게 옮기고 줄인 값, 주 모니터로 옮겼는지)
+    창 머리(제목 줄)가 들어 있는 모니터 기준, 어느 모니터에도 없으면 주 모니터 가운데로. 이미 들어 있으면 그대로"""
+    left, top, right, bottom = rect
+    width, height = right - left, bottom - top
+    head_x, head_y = left + min(width, 200) // 2, top + 15
+    area = next((work for work, _scale in monitors
+                 if work[0] <= head_x < work[2] and work[1] <= head_y < work[3]), None)
+    centre = area is None
+    area = area or monitors[0][0]
+    aw, ah = area[2] - area[0], area[3] - area[1]
+    width, height = min(width, aw), min(height, ah)
+    if centre:
+        left, top = area[0] + (aw - width) // 2, area[1] + (ah - height) // 2
+    left = min(max(left, area[0]), area[2] - width)
+    top = min(max(top, area[1]), area[3] - height)
+    return (left, top, left + width, top + height), centre
+
+
+def _fit_on_screen(window) -> None:
+    """창이 뜬 뒤·최대화를 푼 뒤: 화면 밖에 있거나(모니터를 뺀 뒤 옛 위치) 작업 영역보다 크면 그 모니터 안으로
+    (실제 픽셀로 직접 잼). 최대화·최소화 창은 Windows 가 알아서 맞추므로 그대로"""
+    try:
+        import ctypes
+        from ctypes import wintypes
+
+        user32 = ctypes.windll.user32
+        hwnd = ctypes.c_void_p(window.native.Handle.ToInt64())
+        if user32.IsZoomed(hwnd) or user32.IsIconic(hwnd):
+            return
+        monitors = _monitors()
+        if not monitors:
+            return
+        # 실제 픽셀로 잴 수 없는 옛 Windows(10 1607 미만)도 그대로 맞춤: 창·모니터를 같은 좌표(그 Windows 기본)로 재므로
+        # 서로 맞음. 위치는 뜬 뒤에만 고치므로 여기서 그만두면 화면 밖에 남음 (검수 30)
+        with _physical_pixels():
+            # 옮긴 뒤 다시 재서 확인 (다른 모니터로 옮길 때는 ① 위치만 옮겨 배율을 맞춘 뒤 ② 그 모니터에서 크기를 맞춤.
+            # 창은 '시스템 배율' 방식이라 배율 다른 모니터에서는 Windows 가 좌표를 바꿔 한 번에 안 맞을 수 있음)
+            for _step in range(4):
+                outer = wintypes.RECT()
+                if not user32.GetWindowRect(hwnd, ctypes.byref(outer)):
+                    return
+                seen = wintypes.RECT()  # 보이는 테두리 (Windows 10 이상은 바깥에 안 보이는 끌기 여백이 있음)
+                if ctypes.windll.dwmapi.DwmGetWindowAttribute(hwnd, 9, ctypes.byref(seen), ctypes.sizeof(seen)) != 0:
+                    seen = outer  # 9 = DWMWA_EXTENDED_FRAME_BOUNDS
+                now = (seen.left, seen.top, seen.right, seen.bottom)
+                pad = (seen.left - outer.left, seen.top - outer.top, outer.right - seen.right, outer.bottom - seen.bottom)
+                # 안 보이는 바깥 여백까지 그 모니터 안에 들게 (여백이 옆 모니터에 걸치면 Windows 가 옆 모니터 배율로 크기를 바꿈)
+                inset = [((a[0] + pad[0], a[1] + pad[1], a[2] - pad[2], a[3] - pad[3]), sc) for a, sc in monitors]
+                fitted, moved = _fit(now, inset)
+                if fitted == now:
+                    return
+                x, y = fitted[0] - pad[0], fitted[1] - pad[1]
+                if moved:  # 어느 모니터에도 없음 → 크기는 그대로 주 모니터 왼쪽 위로 옮긴 뒤 다음 바퀴에서 크기를 맞춤
+                    area = inset[0][0]
+                    user32.SetWindowPos(hwnd, None, area[0] - pad[0], area[1] - pad[1], 0, 0, 0x0001 | 0x0004 | 0x0010)  # NOSIZE
+                    continue
+                w = fitted[2] - fitted[0] + pad[0] + pad[2]
+                h = fitted[3] - fitted[1] + pad[1] + pad[3]
+                if (w, h) != (outer.right - outer.left, outer.bottom - outer.top):
+                    # 크기 먼저 (제자리에서): 위치와 같이 바꾸면 창 바깥 여백이 옆 모니터에 걸쳐
+                    # Windows 가 옆 모니터 배율로 크기를 바꿔 버림 (배율 다른 두 모니터에서 실제로 봄)
+                    user32.SetWindowPos(hwnd, None, 0, 0, w, h, 0x0002 | 0x0004 | 0x0010)  # NOMOVE
+                else:
+                    user32.SetWindowPos(hwnd, None, x, y, 0, 0, 0x0001 | 0x0004 | 0x0010)  # NOSIZE
+    except Exception:
+        pass  # 못 옮겨도 프로그램 사용에는 문제없음 (Windows 가 정한 자리에 뜸)
 
 
 def _normal_now(window) -> bool:
@@ -289,8 +366,10 @@ def main() -> None:
 
     def on_restored():
         state["maximized"] = False
+        _fit_on_screen(window)  # 최대화로 켠 뒤 풀면 저장된 일반 창 위치가 빼 버린 모니터일 수 있음
         _remember_normal(window, state)
 
+    window.events.shown += lambda: _fit_on_screen(window)
     window.events.maximized += on_maximized
     window.events.restored += on_restored
     window.events.resized += lambda *_: _remember_normal(window, state)  # 일반 창일 때만 기억 (최대화 크기는 안 남김)
