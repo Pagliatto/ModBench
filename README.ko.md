@@ -3,7 +3,10 @@
 </p>
 
 <p align="center">
-  <img src="docs/logo/ModBench-horizontal.png" alt="ModBench" width="560">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/logo/ModBench-horizontal.png">
+    <img src="docs/logo/ModBench-horizontal-light.png" alt="ModBench" width="560">
+  </picture>
 </p>
 
 <p align="center">
@@ -12,9 +15,20 @@
 </p>
 
 <p align="center">
+  <img src="docs/quinni/quinni-avatar.png" alt="퀴니" width="40" align="absmiddle">
+  <i>"안녕, 난 퀴니! 사기 전에 먼저 끼워 보자. 루블은 소중하니까! ✨"</i>
+</p>
+
+<p align="center">
   <a href="https://github.com/QuinniLab/ModBench/releases/latest"><b>⬇ 최신 버전 받기 (Windows)</b></a>
   &nbsp;·&nbsp; <a href="#설치">설치 방법</a>
   &nbsp;·&nbsp; <a href="https://discord.gg/8MYr8QABYU">💬 디스코드</a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/QuinniLab/ModBench/releases/latest"><img src="https://img.shields.io/github/v/release/QuinniLab/ModBench?label=version&color=72E4D3" alt="최신 버전"></a>
+  <a href="https://github.com/QuinniLab/ModBench/releases"><img src="https://img.shields.io/github/downloads/QuinniLab/ModBench/total?color=72E4D3" alt="다운로드 수"></a>
+  <a href="https://discord.gg/8MYr8QABYU"><img src="https://img.shields.io/badge/Discord-join-72E4D3?logo=discord&logoColor=white" alt="디스코드"></a>
 </p>
 
 > ModBench 는 **비공식** 팬 도구입니다. Battlestate Games(BSG)와 관련이 없고, BSG 가 승인한 프로그램이 아닙니다.
@@ -27,7 +41,9 @@
 |:---:|:---:|
 | <img src="docs/screenshots/ko/home.png" width="420"> | <img src="docs/screenshots/ko/recommend.png" width="420"> |
 
-## 하는 일
+## 🔧 하는 일
+
+<img src="docs/quinni/quinni-rifle.png" alt="소총을 든 퀴니" width="110" align="right">
 
 - **부품 자리마다 부품을 끼워 보면** 에르고·반동·무게가 바로 바뀌어요.
 - **지금 살 수 있나요?** 부품마다 상인과 레벨, 플리마켓, 교환, 퀘스트로 풀림을 보여 주고, 가장 싼 값과 조립 합계도 보여 줘요.
@@ -96,3 +112,11 @@ ModBench 가 쓰는 것은 이것뿐이에요:
 - 출처와 라이선스 전체는 [NOTICE.md](NOTICE.md) 에 있어요.
 
 "Escape from Tarkov", 게임 속 이름과 아이템 그림은 Battlestate Games Limited 의 자산이에요.
+
+---
+
+<p align="center">
+  <img src="docs/quinni/quinni-wave.png" alt="손을 흔드는 퀴니" width="120"><br>
+  <i>"멋진 총 완성하면 디스코드에서 자랑해 줘! 👋"</i><br>
+  <sub>퀴니는 QuinniLab의 오리지널 캐릭터이고, AI 도구로 그렸어요. 캐릭터 그림은 MIT 라이선스에 포함되지 않아요.</sub>
+</p>
