@@ -277,6 +277,16 @@ function renderAboutTab() {
   const version = setSection(t("settings.versionTitle"), "");
   const line = el("p", "set-version", "v" + aboutInfo.version);
   if (aboutInfo.version.includes("-dev")) line.append(el("span", "dev", t("settings.devBuild")));
+  // 버전 오른쪽 빈 곳에 퀴니 얼굴 64px + 'QuinniLab 캐릭터' (2026-12-05 회의)
+  const quinni = el("figure", "q-about");
+  const face = el("img");
+  face.src = (window.QUINNI || {}).avatar || "";
+  face.alt = "";
+  face.draggable = false;
+  face.onerror = () => quinni.remove();
+  quinni.append(face, el("figcaption", "", t("quinni.about")));
+  version.classList.add("q-about-sec");
+  version.prepend(quinni);
   version.append(line, el("div", "update-box")); // [최신 버전 확인]·[배포 페이지] 한 줄 (update.js drawUpdateSettings)
 
   // 문제 신고: 알림함과 같은 버튼 (신고 내용·링크는 alerts.js)
