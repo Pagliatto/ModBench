@@ -509,7 +509,7 @@ main { flex: 1; overflow: auto; padding: 12px 16px; }
 .q-say.error .q-bubble::before { border-right-color: #c25555; }
 /* 꼬리말: 작은 치비 얼굴이 줄 바닥에서 빼꼼 (아래가 잘린 그림이라 바닥에 붙임) */
 .databar { position: relative; }
-.q-peek { flex: none; height: 28px; width: 28px; align-self: flex-end; margin: -10px 0 -6px; }
+.q-peek { flex: none; height: 42px; width: 42px; align-self: flex-end; margin: -10px 0 -6px; } /* 사용자 2026-12-05: 28px 은 안 보임 */
 /* 설정 '정보·신고' 버전 오른쪽: 얼굴 64px + 'QuinniLab 캐릭터' */
 .q-about { float: right; margin: 0 0 4px 16px; display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .q-about img { width: 64px; height: 64px; display: block; }
@@ -517,7 +517,7 @@ main { flex: 1; overflow: auto; padding: 12px 16px; }
 .q-about-sec::after { content: ""; display: block; clear: both; }
 /* 알림함 '문제 없음': 엄지 척 얼굴 + 글 */
 .al-empty { display: flex; align-items: center; justify-content: center; gap: 10px; }
-.q-thumbs { flex: none; width: 44px; height: 44px; }
+.q-thumbs { flex: none; width: 64px; height: 64px; } /* 사용자 2026-12-05: 44px 은 안 보임 */
 /* '새로 바뀐 점': 창 오른쪽 위 모서리에 걸친 손 흔드는 퀴니 (창 밖으로 나오므로 창은 넘침 보이게) */
 .settings.whats-new { overflow: visible; max-height: calc(100vh - 200px); } /* 위로 나온 퀴니가 화면 위에서 잘리지 않게 */
 .q-wave { position: absolute; right: -58px; top: -96px; height: 150px; width: auto; pointer-events: none; z-index: 1; }
