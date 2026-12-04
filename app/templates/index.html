@@ -5,7 +5,10 @@
   <title>{{ t('app.title') }}</title>
   <link rel="icon" type="image/svg+xml" href="{{ static_url('icons/favicon.svg') }}">
   <link rel="stylesheet" href="{{ static_url('style.css') }}">
-  <script>window.I18N = {{ i18n|tojson }}; window.LANG = {{ lang|tojson }};</script>
+  <script>window.I18N = {{ i18n|tojson }}; window.LANG = {{ lang|tojson }};
+    // 퀴니 그림 주소 (JS 가 그리는 빈 화면·오류·알림함에서 씀). 그림은 MIT 아님 → NOTICE.md
+    window.QUINNI = { empty: {{ static_url('quinni/quinni-empty.png')|tojson }}, error: {{ static_url('quinni/quinni-error.png')|tojson }},
+                      thumbs: {{ static_url('quinni/quinni-thumbs.png')|tojson }}, avatar: {{ static_url('quinni/quinni-avatar.png')|tojson }} };</script>
   <script src="{{ static_url('errors.js') }}"></script><!-- 화면 오류 기록: 다른 화면 파일보다 먼저 -->
 </head>
 <body>
@@ -133,11 +136,17 @@
   <dialog class="settings setup" id="setupDialog" aria-labelledby="setupTitle">
     <div class="set-head"><h2 id="setupTitle">{{ t('setup.title') }}</h2></div>
     <div class="set-item" id="setupBody"></div>
-    <div class="setup-foot"><button type="button" class="btn primary" id="setupStart">{{ t('setup.start') }}</button></div>
+    <!-- 처음 만남: [시작하기] 왼쪽에 손 흔드는 퀴니 (2026-12-05 회의) -->
+    <div class="setup-foot q-foot-row">
+      <img class="q-hello" src="{{ static_url('quinni/quinni-hello.png') }}" alt="" title="{{ t('quinni.name') }}" draggable="false">
+      <button type="button" class="btn primary" id="setupStart">{{ t('setup.start') }}</button>
+    </div>
   </dialog>
 
   <!-- 업데이트 뒤 처음 켤 때 '새로 바뀐 점' (update.js, 서버 /api/whats-new, data/release_notes.json) -->
   <dialog class="settings setup whats-new" id="whatsNew" aria-labelledby="whatsNewTitle">
+    <!-- 창 오른쪽 위 모서리에 걸친 손 흔드는 퀴니 (2026-12-05 회의) -->
+    <img class="q-wave" src="{{ static_url('quinni/quinni-wave.png') }}" alt="" title="{{ t('quinni.name') }}" draggable="false">
     <div class="set-head"><h2 id="whatsNewTitle"></h2></div>
     <div class="set-item" id="whatsNewBody"></div>
     <div class="setup-foot"><button type="button" class="btn primary" id="whatsNewOk">{{ t('whatsNew.ok') }}</button></div>
@@ -169,6 +178,8 @@
     <span id="dataMsg"></span>
     <button type="button" class="btn" id="refreshBtn">{{ t('footer.refresh') }}</button>
     <span class="notice">{{ t('footer.notice') }}</span>
+    <!-- 꼬리말 옆 작은 치비 얼굴 (아래가 잘린 그림이라 줄 바닥에 붙여 '빼꼼') -->
+    <img class="q-peek" src="{{ static_url('quinni/quinni-chibi.png') }}" alt="" title="{{ t('quinni.name') }}" draggable="false">
   </footer>
 
   <script src="{{ static_url('i18n.js') }}"></script>

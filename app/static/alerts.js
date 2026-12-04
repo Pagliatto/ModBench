@@ -48,7 +48,18 @@ function renderAlertsList() {
     row.append(el("span", "al-code", error.code), text);
     rows.push(row);
   }
-  if (!rows.length) rows.push(el("p", "al-empty", t("alerts.empty")));
+  // 문제 없음일 때만 엄지 척 퀴니 (문제가 있으면 그림 없이 경고에 집중)
+  if (!rows.length) {
+    const ok = el("p", "al-empty");
+    const face = el("img", "q-thumbs");
+    face.src = (window.QUINNI || {}).thumbs || "";
+    face.alt = "";
+    face.title = t("quinni.name");
+    face.draggable = false;
+    face.onerror = () => face.remove();
+    ok.append(face, el("span", "", t("alerts.empty")));
+    rows.push(ok);
+  }
   list.replaceChildren(...rows);
   $("alertsAck").hidden = alertsData.errors.length === 0;
   $("alertsHelp").hidden = alertCount() === 0;

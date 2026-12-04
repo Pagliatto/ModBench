@@ -133,6 +133,10 @@
     "refresh": "Refresh prices & data",
     "notice": "Unofficial fan tool · Not affiliated with Battlestate Games"
   },
+  "quinni": {
+    "name": "Quinni, the QuinniLab character",
+    "about": "QuinniLab character"
+  },
   "settings": {
     "readFailed": "Couldn't read the settings file. Another program (antivirus etc.) may be holding it. Try again shortly. Your settings are unchanged.",
     "title": "Settings",

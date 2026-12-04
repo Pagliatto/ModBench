@@ -41,7 +41,7 @@ async function loadHome() {
     hideRoutePop();
     state.data = null;
     renderProgressChip();
-    $("grid").replaceChildren(el("p", "note error", error.message));
+    $("grid").replaceChildren(quinniSay("error", error.message, "error"));
     if (error.json && error.json.data) showData(error.json.data);
   }
 }
@@ -56,6 +56,22 @@ function el(tag, cls, text) {
 }
 
 // 구하는 법 이름 사전: 조립 화면이 열려 있으면 그 총의 데이터, 아니면 홈 데이터
+// 빈 화면·오류 안내: 퀴니 전신 + 말풍선 (2026-12-05 회의). 말풍선 글은 원래 안내 문장 그대로 (사전)
+// 그림을 못 불러와도 글은 그대로 보임 (그림만 숨김)
+function quinniSay(kind, text, mood = "") {
+  const box = el("div", "q-say" + (mood ? " " + mood : ""));
+  const img = el("img", "q-body");
+  img.src = (window.QUINNI || {})[kind] || "";
+  img.alt = "";
+  img.title = t("quinni.name");
+  img.draggable = false;
+  img.onerror = () => img.remove();
+  const bubble = el("p", "q-bubble", text);
+  bubble.setAttribute("role", mood === "error" ? "alert" : "status");
+  box.append(img, bubble);
+  return box;
+}
+
 function routeCtx() {
   return (typeof builder !== "undefined" && builder.data && !$("build").hidden) ? builder.data : state.data;
 }
@@ -319,7 +335,7 @@ function renderGrid() {
   $("count").textContent = t("home.count", { n: guns.length });
   if (!guns.length) {
     const empty = state.type === "fav" && !favoriteSet().size ? "home.favEmpty" : "home.empty";
-    $("grid").replaceChildren(el("p", "note", t(empty)));
+    $("grid").replaceChildren(quinniSay("empty", t(empty)));
     return;
   }
   const favorites = favoriteSet();
