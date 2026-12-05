@@ -158,6 +158,22 @@ def summarize(rows: list, errors: list) -> tuple[str, bool]:
     return "\n".join(lines), ok
 
 
+def remove_work(work: Path) -> None:
+    """임시 폴더 지우기. Edge 는 본 프로그램을 끈 뒤에도 도우미 프로세스가 잠깐 캐시 파일을 잡고 있음
+    (2026-12-05: 바로 지우다 'WinError 32' 로 멈춰 결과를 못 남김) → 몇 초 기다리며 다시, 끝내 안 되면 남겨 두고 안내만"""
+    for _ in range(20):
+        try:
+            shutil.rmtree(work)
+            return
+        except FileNotFoundError:
+            return
+        except OSError:
+            time.sleep(0.5)
+    shutil.rmtree(work, ignore_errors=True)
+    if work.exists():
+        print(f"  [i] 임시 폴더 일부를 못 지웠어요 (Edge 가 아직 잡고 있음, 시험 결과와 상관없음): {work}")
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--rounds", type=int, default=30)
@@ -179,8 +195,8 @@ def main() -> None:
 
     out = ROOT / "build" / "soak" / time.strftime("%Y%m%d-%H%M%S")
     out.mkdir(parents=True)
-    with tempfile.TemporaryDirectory(prefix="modbench-soak-") as tmp:
-        work = Path(tmp)
+    work = Path(tempfile.mkdtemp(prefix="modbench-soak-"))
+    try:
         prepare(work, args.real_logs)
         srv, calls = start_server(work, 1 / 3 if args.quick else CHECK_MINUTES)
         from app import report_log
@@ -220,6 +236,8 @@ def main() -> None:
         report = (work / "user_data" / "report.txt")
         if report.exists():
             shutil.copy(report, out / "report.txt")
+    finally:
+        remove_work(work)
     (out / "rounds.json").write_text(json.dumps(rows, ensure_ascii=False, indent=1), encoding="utf-8")
     if not rows:
         sys.exit("[!] 바퀴 기록이 없어요 (화면 조작 도우미가 시작하지 못함). 위 [화면] 줄을 보세요.")
