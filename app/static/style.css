@@ -510,6 +510,8 @@ main { flex: 1; overflow: auto; padding: 12px 16px; }
 /* 꼬리말: 작은 치비 얼굴이 줄 바닥에서 빼꼼 (아래가 잘린 그림이라 바닥에 붙임) */
 .databar { position: relative; }
 .q-peek { flex: none; height: 42px; width: 42px; align-self: flex-end; margin: -10px 0 -6px; } /* 사용자 2026-12-05: 28px 은 안 보임 */
+/* 홈 가운데에 큰 퀴니(빈 결과·오류)가 보이는 동안은 꼬리말 얼굴을 숨김: 한 화면에 퀴니 하나 (사용자 2026-12-05, 검수 36) */
+body:has(#home:not([hidden]) .q-say) .q-peek { display: none; }
 /* 설정 '정보·신고' 버전 오른쪽: 얼굴 64px + 'QuinniLab 캐릭터' */
 .q-about { float: right; margin: 0 0 4px 16px; display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .q-about img { width: 64px; height: 64px; display: block; }

@@ -1,5 +1,20 @@
 {
   "_about": "배포마다 '바뀐 점' (버전 → ko/en 줄 목록, 날짜). 디스코드 공지 카드(.github/scripts/discord_release.py)가 그대로 씀. 배포할 때 그 버전을 먼저 적고 태그를 붙임 (태그 시점 파일로 카드를 만듦)",
+  "0.2.0": {
+    "date": "2026-12-05",
+    "ko": [
+      "업데이트한 뒤 처음 켜면 '새로 바뀐 점' 창으로 이번 버전에서 바뀐 것을 알려 줘요",
+      "새 버전 안내 띠를 더 크고 눈에 띄게 바꿨어요 (실패하면 붉은 띠로 알려 줘요)",
+      "설정 '정보·신고' 탭에서 지난 업데이트 기록을 볼 수 있어요",
+      "QuinniLab 캐릭터 퀴니가 검색 결과 없음·오류 안내·설정·알림함 곳곳에서 함께해요"
+    ],
+    "en": [
+      "After an update, a 'What's new' window shows what changed in this version the first time you open the app",
+      "The new-version banner is bigger and easier to notice (it turns red if an update fails)",
+      "Settings → About shows the update history of recent versions",
+      "Quinni, the QuinniLab character, now appears in empty search results, error messages, Settings and Alerts"
+    ]
+  },
   "0.1.1": {
     "date": "2026-12-03",
     "ko": [
